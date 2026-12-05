@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.0a9] (alpha)
+### Added
+- `attack gui`: local browser front end (127.0.0.1 only, per-run token, fixed action whitelist). Changes are always previewed (dry run) and confirmed first.
+- Illustrated user guide: `docs/GUIDE.html` (and a single-file `docs/ATTACK-Guide-standalone.html`). Screenshots use a simulated device.
+
 ## [0.1.0a8] (alpha)
 ### Added
 - `backup --app-data`: app data via `run-as` (debuggable apps) and root (adbd uid 0 or `su`); every skip is recorded in the manifest. `restore` re-applies run-as tars; root-method tars are kept but not auto-restored.

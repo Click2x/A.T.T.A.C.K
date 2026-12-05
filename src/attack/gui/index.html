@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A.T.T.A.C.K.</title>
+<style>
+:root{--bg:#0d1117;--panel:#161b22;--line:#262d36;--text:#e6edf3;--mute:#8b949e;--green:#3ddc84;--red:#ff5a5f;--amber:#f0b429;--blue:#58a6ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,Segoe UI,Roboto,sans-serif;display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+aside{background:var(--panel);border-right:1px solid var(--line);padding:18px 12px;position:sticky;top:0;height:100vh}
+.brand{font-weight:800;letter-spacing:.14em;font-size:18px;padding:4px 10px 2px}
+.brand b{color:var(--green)}
+.ver{color:var(--mute);font-size:12px;padding:0 10px 16px}
+.alpha{display:inline-block;background:#3a2a05;color:var(--amber);border-radius:4px;padding:0 6px;margin-left:6px;font-size:11px;font-weight:700}
+nav button{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:none;border:0;color:var(--text);padding:9px 10px;border-radius:8px;font:inherit;cursor:pointer}
+nav button:hover{background:#1f2630}
+nav button.on{background:#1b2a22;color:var(--green)}
+main{padding:26px 34px;max-width:1100px}
+h1{margin:0 0 4px;font-size:24px}
+.sub{color:var(--mute);margin:0 0 22px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;cursor:pointer;transition:.15s}
+.tile:hover{border-color:var(--green);transform:translateY(-2px)}
+.tile h3{margin:0 0 4px;font-size:16px}.tile p{margin:0;color:var(--mute);font-size:13px}
+.ico{font-size:22px}
+button.btn{background:var(--green);color:#04210f;border:0;border-radius:8px;padding:9px 16px;font:inherit;font-weight:700;cursor:pointer}
+button.btn:hover{filter:brightness(1.1)}button.btn:disabled{opacity:.4;cursor:not-allowed}
+button.ghost{background:none;color:var(--text);border:1px solid var(--line)}
+button.danger{background:var(--red);color:#2b0507}
+input[type=text],select,textarea{background:#0d1117;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:9px 11px;font:inherit;width:100%}
+label{display:block;margin:10px 0 4px;color:var(--mute);font-size:13px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.chk{display:flex;gap:8px;align-items:center;margin:6px 0;color:var(--text);font-size:14px}
+.dev{display:flex;gap:14px;align-items:center;justify-content:space-between}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:8px}
+.ok{background:var(--green)}.bad{background:var(--red)}.warn{background:var(--amber)}
+pre{background:#010409;border:1px solid var(--line);border-radius:10px;padding:14px;margin:0;overflow:auto;max-height:55vh;font:13px/1.2 ui-monospace,Consolas,'DejaVu Sans Mono',monospace;white-space:pre;word-break:normal}
+.cmd{color:var(--mute);font:12px ui-monospace,Consolas,monospace;margin:0 0 8px}
+.hint{color:var(--amber);font-size:13px;margin-top:6px}
+.status{font-size:13px;margin:8px 0;color:var(--mute)}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:22px;max-width:480px}
+dialog::backdrop{background:#000a}
+.hide{display:none}
+.banner{background:#102418;border:1px solid #1d4a2f;border-radius:10px;padding:10px 14px;margin-bottom:18px;color:#9be7b9;font-size:13px}
+</style>
+</head>
+<body>
+<aside>
+  <div class="brand">A.T.T<b>.</b>A.C.K<b>.</b></div>
+  <div class="ver">v__VERSION__<span class="alpha">ALPHA</span></div>
+  <nav id="nav"></nav>
+</aside>
+<main>
+  <div class="banner">Local only: this page talks to your PC, nothing leaves it. Every action is a normal <code>attack</code> command. Changes are previewed first and can be undone.</div>
+  <div id="view"></div>
+</main>
+<dialog id="dlg"><div id="dlgbody"></div><div class="row" style="margin-top:16px;justify-content:flex-end">
+<button class="btn ghost" id="dno">Cancel</button><button class="btn danger" id="dyes">Do it</button></div></dialog>
+
+<script>
+const TOKEN="__TOKEN__";
+const $=(s,e=document)=>e.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let state={devices:[],serial:""},cur="home",job=null;
+
+async function api(path,body){
+  const r=await fetch(path,{method:body?"POST":"GET",headers:{"X-Token":TOKEN,"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});
+  const j=await r.json();if(!r.ok)throw new Error(j.error||r.statusText);return j;
+}
+async function refresh(){
+  try{const s=await api("/api/state");state.devices=s.devices;
+    if(!state.devices.find(d=>d.serial===state.serial))state.serial=(state.devices.find(d=>d.usable)||{}).serial||"";
+  }catch(e){}
+  if(cur==="home")render();
+}
+const TILES=[
+ ["doctor","🩺","Doctor","Check adb, cable, drivers and device state"],
+ ["scan","🔎","Scan","Fingerprint the device and save a profile"],
+ ["hunt","🕵️","Hunt","Find adware and droppers, check the huntlist"],
+ ["debloat","🧹","Debloat","Disable or remove packages (reversible)"],
+ ["backup","💾","Backup","APKs, settings, media, app data"],
+ ["report","📊","Report","Inventory of your devices"],
+];
+function nav(){
+  const items=[["home","🏠","Home"],...TILES.map(t=>[t[0],t[1],t[2]])];
+  $("#nav").innerHTML=items.map(i=>`<button data-k="${i[0]}" class="${cur===i[0]?"on":""}"><span>${i[1]}</span>${i[2]}</button>`).join("");
+  $("#nav").querySelectorAll("button").forEach(b=>b.onclick=()=>go(b.dataset.k));
+}
+function go(k){cur=k;job=null;render();}
+function deviceCard(){
+  if(!state.devices.length)return `<div class="card"><div class="dev"><div><span class="dot bad"></span><b>No device found</b>
+    <div class="hint">Plug in with a data cable, turn on USB debugging, then press Refresh. Run Doctor if it still does not show.</div></div>
+    <button class="btn ghost" onclick="refresh()">Refresh</button></div></div>`;
+  const opts=state.devices.map(d=>`<option value="${esc(d.serial)}" ${d.serial===state.serial?"selected":""}>${esc(d.model||d.serial)} (${esc(d.serial)}) - ${esc(d.state)}</option>`).join("");
+  const d=state.devices.find(x=>x.serial===state.serial)||state.devices[0];
+  return `<div class="card"><div class="dev"><div style="flex:1"><span class="dot ${d.usable?"ok":"warn"}"></span><b>Device</b>
+    <select id="devsel" style="margin-top:6px">${opts}</select>${d.hint?`<div class="hint">${esc(d.hint)}</div>`:""}</div>
+    <button class="btn ghost" onclick="refresh()">Refresh</button></div></div>`;
+}
+function bindDev(){const s=$("#devsel");if(s)s.onchange=()=>{state.serial=s.value;};}
+function outBox(){return `<div class="card" id="outcard" style="display:none"><div class="cmd" id="cmd"></div><div class="status" id="status"></div><pre id="out"></pre>
+  <div class="row" style="margin-top:10px"><button class="btn ghost hide" id="stop">Stop</button></div></div>`;}
+
+async function run(action,params={},confirmed=false,after){
+  const c=$("#outcard");c.style.display="block";$("#out").textContent="";$("#status").textContent="Running...";
+  try{
+    const r=await api("/api/run",{action,params:{serial:state.serial,...params},confirmed});
+    job=r.job;$("#cmd").textContent="$ "+r.cmd;$("#stop").classList.remove("hide");
+    $("#stop").onclick=()=>api("/api/cancel",{job});
+    let pos=0;
+    for(;;){
+      const p=await api(`/api/job/${r.job}?since=${pos}`);
+      if(p.out){const o=$("#out");o.textContent+=p.out;o.scrollTop=o.scrollHeight;pos=p.len;}
+      if(p.done){$("#status").textContent=p.code===0?"Done.":`Finished with exit code ${p.code}.`;$("#out").scrollTop=0;$("#stop").classList.add("hide");if(after)after(p.code);return p.code;}
+      await new Promise(r=>setTimeout(r,500));
+    }
+  }catch(e){$("#status").textContent="Error: "+e.message;}
+}
+function confirmBox(html,yes){
+  $("#dlgbody").innerHTML=html;const d=$("#dlg");d.showModal();
+  $("#dno").onclick=()=>d.close();$("#dyes").onclick=()=>{d.close();yes();};
+}
+
+const V={
+ home(){return `<h1>What do you want to do?</h1><p class="sub">Pick a task. Nothing changes on your device unless you confirm.</p>${deviceCard()}
+   <div class="grid">${TILES.map(t=>`<div class="tile" onclick="go('${t[0]}')"><div class="ico">${t[1]}</div><h3>${t[2]}</h3><p>${t[3]}</p></div>`).join("")}</div>`;},
+ doctor(){return `<h1>Doctor</h1><p class="sub">Is adb installed? Is the cable good? Is the phone authorised?</p><div class="card"><button class="btn" id="go">Run doctor</button></div>${outBox()}`;},
+ scan(){return `<h1>Scan</h1><p class="sub">Read-only fingerprint of model, Android version, patch level and package counts.</p>${deviceCard()}<div class="card"><button class="btn" id="go">Scan device</button></div>${outBox()}`;},
+ report(){return `<h1>Report</h1><p class="sub">Inventory of connected devices.</p>${deviceCard()}<div class="card"><button class="btn" id="go">Build inventory</button></div>${outBox()}`;},
+ hunt(){return `<h1>Hunt</h1><p class="sub">Look for overlay, accessibility, device-admin and hidden apps, and compare against the huntlist.</p>${deviceCard()}
+   <div class="card"><div class="row"><button class="btn" id="a1">Audit device</button><button class="btn ghost" id="a2">Huntlist check</button>
+   <button class="btn ghost" id="a3">Watch foreground app</button><button class="btn ghost" id="a4">Show huntlist</button></div>
+   <div class="hint">Watch: leave it running, wait for an ad, and the app on screen is logged.</div></div>${outBox()}`;},
+ debloat(){return `<h1>Debloat</h1><p class="sub">Disable is the gentlest option. Everything is journaled and can be restored.</p>${deviceCard()}
+   <div class="card"><div class="row"><button class="btn ghost" id="list">List packages</button><button class="btn ghost" id="pu">Preview undo</button></div>
+   <label>Package names (space or comma separated)</label><input type="text" id="pk" placeholder="com.example.adware">
+   <label>Action</label><select id="mode"><option value="disable">Disable (recommended, easiest to undo)</option><option value="uninstall">Uninstall for user 0 (reversible via undo)</option></select>
+   <div class="row" style="margin-top:14px"><button class="btn" id="prev">Preview</button><button class="btn danger hide" id="apply">Apply...</button></div></div>${outBox()}`;},
+ backup(){return `<h1>Backup</h1><p class="sub">Versioned backups. The manifest lists everything that could not be saved, and why.</p>${deviceCard()}
+   <div class="card"><div class="chk"><input type="checkbox" id="media"><label style="margin:0;color:inherit">Photos, documents, downloads</label></div>
+   <div class="chk"><input type="checkbox" id="personal"><label style="margin:0;color:inherit">Contacts, SMS, call log (sensitive)</label></div>
+   <div class="chk"><input type="checkbox" id="app_data"><label style="margin:0;color:inherit">App data (debuggable apps, or rooted devices)</label></div>
+   <div class="chk"><input type="checkbox" id="system"><label style="margin:0;color:inherit">System APKs (large)</label></div>
+   <div class="row" style="margin-top:12px"><button class="btn ghost" id="prev">Preview</button><button class="btn" id="apply">Start backup...</button></div></div>${outBox()}`;},
+};
+const B={
+ doctor(){$("#go").onclick=()=>run("doctor");},
+ scan(){$("#go").onclick=()=>run("scan");},
+ report(){$("#go").onclick=()=>run("report");},
+ hunt(){$("#a1").onclick=()=>run("hunt_audit");$("#a2").onclick=()=>run("hunt_check");$("#a3").onclick=()=>run("hunt_watch");$("#a4").onclick=()=>run("hunt_list");},
+ debloat(){
+  const P=()=>({packages:$("#pk").value,mode:$("#mode").value});
+  $("#list").onclick=()=>run("debloat_list");
+  $("#pu").onclick=()=>run("undo_preview",{},false,()=>{});
+  $("#prev").onclick=()=>run("debloat_preview",P(),false,code=>{if(code===0)$("#apply").classList.remove("hide");});
+  $("#apply").onclick=()=>confirmBox(`<h3 style="margin-top:0">Change this device?</h3><p>${esc($("#mode").value)} <b>${esc($("#pk").value)}</b>.<br>It is logged and can be undone from Debloat.</p>`,()=>run("debloat_apply",P(),true));
+ },
+ backup(){
+  const P=()=>Object.fromEntries(["media","personal","app_data","system"].map(k=>[k,$("#"+k).checked]));
+  $("#prev").onclick=()=>run("backup_preview",P());
+  $("#apply").onclick=()=>confirmBox(`<h3 style="margin-top:0">Start backup?</h3><p>Files are saved on this PC under your ATTACK data folder. Nothing is changed on the device.</p>`,()=>run("backup_run",P(),true));
+ },
+};
+function render(){nav();$("#view").innerHTML=V[cur]();bindDev();if(B[cur])B[cur]();}
+refresh().then(()=>{render();setInterval(()=>{if(cur==="home"&&!$("#dlg").open)refresh();},4000);});
+</script>
+</body>
+</html>

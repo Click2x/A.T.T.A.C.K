@@ -10,6 +10,7 @@
 - [x] M5 deploy (YAML manifest, XAPK/APKS, parallel, verification) - unvalidated on hardware; device-owner kiosk intentionally excluded
 - [x] M6 report/fleet (CSV/HTML/JSON, golden-profile diff) - unvalidated on hardware
 - [x] M7 interactive menu, wireless pairing helper, scrcpy helper
-- [ ] M7b optional TUI
+- [x] M7a local web GUI (`attack gui`) and illustrated guide
+- [ ] M7b optional terminal TUI
 - [ ] Reddit/XDA research pass (see COMPETITIVE_ANALYSIS.md)
 - [ ] Validate hunt/doctor on real devices (T606 tablet, ecobee-related Android device)

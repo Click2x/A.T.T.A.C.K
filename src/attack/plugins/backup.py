@@ -181,7 +181,7 @@ def create_backup(adb: AdbClient, out_root: Path, *, include_system: bool = Fals
         skipped.append({"item": "app_data", "reason": "not requested (--app-data)"})
 
     manifest = {
-        "attack_version": "0.1.0a8", "serial": serial, "created": ts,
+        "attack_version": "0.1.0a9", "serial": serial, "created": ts,
         "options": {"system": include_system, "media": media, "personal": personal,
                     "app_data": app_data},
         "done": done, "skipped": skipped,

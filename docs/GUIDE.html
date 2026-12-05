@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A.T.T.A.C.K. User Guide</title>
+<style>
+:root{--bg:#0d1117;--panel:#161b22;--line:#262d36;--text:#e6edf3;--mute:#8b949e;--green:#3ddc84;--red:#ff5a5f;--amber:#f0b429}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 system-ui,Segoe UI,Roboto,sans-serif}
+.hero{padding:64px 24px 40px;text-align:center;background:radial-gradient(900px 300px at 50% 0,#12301f,transparent)}
+.hero h1{margin:0;font-size:48px;letter-spacing:.16em}.hero h1 b{color:var(--green)}
+.hero p{color:var(--mute);max-width:640px;margin:10px auto}
+.tag{display:inline-block;background:#3a2a05;color:var(--amber);border-radius:6px;padding:2px 10px;font-weight:700;font-size:13px}
+.wrap{max-width:980px;margin:0 auto;padding:0 24px 80px}
+nav.toc{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:20px 0 10px}
+nav.toc a{color:var(--text);text-decoration:none;border:1px solid var(--line);background:var(--panel);padding:6px 14px;border-radius:99px;font-size:14px}
+nav.toc a:hover{border-color:var(--green);color:var(--green)}
+h2{font-size:30px;margin:56px 0 6px;border-bottom:1px solid var(--line);padding-bottom:8px}
+h2 span{color:var(--green);margin-right:8px}
+h3{margin:28px 0 4px}
+p,li{color:#c9d1d9}code{background:#1f2630;padding:1px 6px;border-radius:5px;font-size:.92em;color:#9be7b9}
+pre{background:#010409;border:1px solid var(--line);border-radius:10px;padding:14px;overflow:auto;color:#e6edf3}pre code{background:none;padding:0;color:inherit}
+figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+figure img{display:block;width:100%}
+figcaption{padding:10px 16px;color:var(--mute);font-size:14px}
+.note,.warn,.good{border-radius:10px;padding:12px 16px;margin:16px 0;font-size:15px}
+.note{background:#0f1f33;border:1px solid #1f3a5c}.warn{background:#2a1e05;border:1px solid #5c4410}.good{background:#102418;border:1px solid #1d4a2f}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:15px}th,td{border-bottom:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top}th{color:var(--mute);font-weight:600}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:760px){.two{grid-template-columns:1fr}.hero h1{font-size:30px}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+footer{text-align:center;color:var(--mute);padding:30px;border-top:1px solid var(--line)}
+@media print{body{background:#fff;color:#000}}
+</style></head><body>
+<div class="hero">
+  <img src="assets/logo.png" alt="" height="84" onerror="this.remove()">
+  <h1>A.T.T<b>.</b>A.C.K<b>.</b></h1>
+  <p><b>A</b>ndroid <b>T</b>otal <b>T</b>oolkit: <b>A</b>udit, <b>C</b>lean, <b>K</b>ill/Keep.<br>Safe, reversible Android device management over adb.</p>
+  <span class="tag">ALPHA</span>
+  <nav class="toc"><a href="#start">Get started</a><a href="#gui">The GUI</a><a href="#cli">Command line</a><a href="#hunt">Hunting adware</a><a href="#debloat">Debloat &amp; undo</a><a href="#backup">Backup</a><a href="#safety">Safety</a><a href="#trouble">Troubleshooting</a></nav>
+</div>
+<div class="wrap">
+
+<div class="warn"><b>Alpha software.</b> Built and tested against simulated devices; real-hardware validation is ongoing. Screenshots in this guide use a <b>simulated</b> C30 tablet, not real device data. Back up before changing anything.</div>
+
+<h2 id="start"><span>1</span>Get started</h2>
+<div class="two">
+<div class="card"><h3 style="margin-top:0">Windows (easiest)</h3><p>Download <code>attack.bat</code> from the repo and double-click it. It installs Python if needed, fetches the code, downloads and verifies Google's adb, then shows a menu. Press <code>U</code> in the menu to update.</p></div>
+<div class="card"><h3 style="margin-top:0">Anywhere with Python 3.11+</h3><pre><code>pip install https://github.com/Click2x/A.T.T.A.C.K/archive/refs/heads/main.zip
+attack doctor</code></pre><p>Or use the bundled <code>scripts/install.ps1</code> / <code>install.sh</code>.</p></div>
+</div>
+<h3>On the Android device</h3>
+<ol><li>Settings → About → tap <b>Build number</b> 7 times.</li><li>Settings → System → Developer options → turn on <b>USB debugging</b>.</li><li>Plug in with a <b>data</b> cable. Tap <b>Allow</b> on the "Allow USB debugging?" prompt.</li></ol>
+<div class="note">Not showing up? Run <code>attack doctor</code>. It spots charge-only cables, missing Windows drivers and debugging that is off, and tells you the fix.</div>
+
+<h2 id="gui"><span>2</span>The GUI</h2>
+<p>Prefer clicking? Run <code>attack gui</code>. A page opens in your browser. It listens on your own computer only (127.0.0.1), uses a one-time token, and runs the same commands you could type yourself.</p>
+<pre><code>attack gui              # opens your browser
+attack gui --port 9000  # pick a port
+attack gui --no-browser # just print the address</code></pre>
+<figure><img src="assets/screens/gui-home.png" alt="GUI home"><figcaption>Home: pick your device, then a task.</figcaption></figure>
+
+<h3>Doctor and Scan</h3>
+<figure><img src="assets/screens/gui-doctor.png" alt="Doctor"><figcaption>Doctor checks adb, the cable, drivers and authorisation.</figcaption></figure>
+<figure><img src="assets/screens/gui-scan.png" alt="Scan"><figcaption>Scan saves a read-only profile: model, Android version, patch level, root status, package counts.</figcaption></figure>
+
+<h3 id="hunt">Hunt: finding adware</h3>
+<p><b>Audit device</b> scores every package on overlay permission, accessibility, device-admin, hidden launcher icon, system-but-unlisted, sideloading and recent install, then checks the bundled <b>huntlist</b> of known packages. <b>Watch foreground app</b> logs which app is on screen: start it, wait for an ad, and the culprit is named.</p>
+<figure><img src="assets/screens/gui-hunt.png" alt="Hunt audit"><figcaption>Audit results. Higher score = more suspicious. Huntlist matches are called out below the table.</figcaption></figure>
+<div class="note">A high score is a lead, not a verdict. Read the evidence, check <code>dumpsys package</code>, and disable (don't delete) first.</div>
+
+<h3 id="debloat">Debloat and undo</h3>
+<p>Type one or more package names, choose <b>Disable</b> (gentlest) or <b>Uninstall for user 0</b> (still reversible), and press <b>Preview</b>. Nothing changes until you press <b>Apply</b> and confirm.</p>
+<figure><img src="assets/screens/gui-debloat-preview.png" alt="Debloat preview"><figcaption>Preview is a dry run: it shows exactly what would happen.</figcaption></figure>
+<figure><img src="assets/screens/gui-confirm.png" alt="Confirm"><figcaption>A second, explicit confirmation before anything touches the device. Every change is journaled first.</figcaption></figure>
+<p>Changed your mind? <b>Preview undo</b> then restore: <code>attack debloat undo --all</code>.</p>
+
+<h3 id="backup">Backup</h3>
+<figure><img src="assets/screens/gui-backup.png" alt="Backup"><figcaption>Pick what to include. The manifest records everything that could not be saved and why.</figcaption></figure>
+<table><tr><th>Option</th><th>What you get</th></tr>
+<tr><td>Default</td><td>APKs, package list, permissions, settings</td></tr>
+<tr><td>Photos, documents</td><td>Pulls DCIM, Pictures, Documents, Download</td></tr>
+<tr><td>Contacts, SMS, call log</td><td>Sensitive data; stored unencrypted on your PC</td></tr>
+<tr><td>App data</td><td>Only debuggable apps (<code>run-as</code>) or rooted devices. Android 12+ blocks the rest</td></tr></table>
+
+<h2 id="cli"><span>3</span>Command line</h2>
+<p>Everything the GUI does is a command. Run <code>attack</code> with no arguments for a text menu, or <code>attack --help</code>:</p>
+<figure><img src="assets/screens/cli-help.png" alt="attack --help"><figcaption>All commands.</figcaption></figure>
+<table><tr><th>Command</th><th>Does</th></tr>
+<tr><td><code>attack doctor</code></td><td>Diagnose adb, cable, drivers, authorisation; offers to install adb</td></tr>
+<tr><td><code>attack scan</code></td><td>Fingerprint and save a profile</td></tr>
+<tr><td><code>attack hunt audit | watch | check | list</code></td><td>Adware hunt, live watcher, huntlist match, view list</td></tr>
+<tr><td><code>attack debloat list | apply | undo</code></td><td>Reversible removal with an undo journal</td></tr>
+<tr><td><code>attack backup [--media --personal --app-data --system] [--dry-run]</code></td><td>Versioned backup</td></tr>
+<tr><td><code>attack restore</code></td><td>Restore from a backup</td></tr>
+<tr><td><code>attack deploy init | run | verify</code></td><td>Install apps/config from a YAML manifest</td></tr>
+<tr><td><code>attack report inventory | golden | diff</code></td><td>Fleet inventory (HTML/CSV/JSON), golden-profile diff</td></tr>
+<tr><td><code>attack wifi connect | pair</code></td><td>Wireless adb</td></tr>
+<tr><td><code>attack scrcpy</code></td><td>Mirror the screen (scrcpy installed separately)</td></tr>
+<tr><td><code>attack adb …</code></td><td>Pass-through to the managed adb</td></tr></table>
+<figure><img src="assets/screens/cli-scan.png" alt="scan"><figcaption><code>attack scan</code></figcaption></figure>
+<figure><img src="assets/screens/cli-audit.png" alt="audit"><figcaption><code>attack hunt audit</code></figcaption></figure>
+<figure><img src="assets/screens/cli-debloat.png" alt="debloat dry run"><figcaption><code>--dry-run</code> works on every command that changes a device.</figcaption></figure>
+<p>Handy flags: <code>-s SERIAL</code> picks a device (required if several are plugged in), <code>--dry-run</code> previews, <code>--yes</code> skips the prompt, <code>-v</code> is verbose. Logs and undo journals live in <code>~/.attack-data</code> (override with <code>ATTACK_DATA</code>).</p>
+
+<h2 id="safety"><span>4</span>Safety model</h2>
+<ul>
+<li><b>Preview first.</b> Every change has a dry run; the GUI always previews before it offers Apply.</li>
+<li><b>Reversible.</b> Disable → <code>pm enable</code>. Uninstall for user 0 → <code>install-existing</code>. Journal is written before each change.</li>
+<li><b>Protected packages.</b> Core system packages are refused outright.</li>
+<li><b>One device at a time.</b> Several devices connected means you must choose.</li>
+<li><b>Verified downloads.</b> adb is checksum-verified; TLS verification is never disabled.</li>
+<li><b>Out of scope on purpose.</b> No lock-screen or FRP bypass, no exploits, no device-owner/kiosk lock.</li>
+<li><b>Local only.</b> No telemetry. Hash lookups (VirusTotal) are opt-in and send hashes, never APKs.</li>
+</ul>
+
+<h2 id="trouble"><span>5</span>Troubleshooting</h2>
+<table><tr><th>Symptom</th><th>Try</th></tr>
+<tr><td>"adb not found"</td><td><code>attack doctor</code> and accept the download, or <code>attack doctor --install-from platform-tools.zip</code></td></tr>
+<tr><td>SSL error on download</td><td>Fixed by OS-trust-store fallback; otherwise download the zip in a browser and use <code>--install-from</code></td></tr>
+<tr><td>Device missing</td><td>Data cable, USB debugging on, tap Allow, driver (Windows). <code>attack doctor</code> says which</td></tr>
+<tr><td>"unauthorized"</td><td>Unlock the screen, accept the prompt; revoke USB debugging authorisations and replug if it never appears</td></tr>
+<tr><td>Launcher won't update</td><td>Re-download <code>attack.bat</code>; or <code>pip install --force-reinstall</code> the repo zip</td></tr>
+<tr><td>Ads return after disabling</td><td>A dropper may reinstall payloads. Run <code>hunt watch</code> during an ad and send the output</td></tr></table>
+<p>More: <code>docs/TROUBLESHOOTING.md</code>, <code>docs/HUNTLIST.md</code>, <code>docs/DEPLOY.md</code>, <code>docs/REPORTS.md</code>.</p>
+</div>
+<footer>A.T.T.A.C.K. alpha · for devices you own or administer · see DISCLAIMER.md</footer>
+</body></html>

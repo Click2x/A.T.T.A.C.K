@@ -14,6 +14,7 @@ from attack.plugins import (
     debloat,
     deploy,
     doctor,
+    gui,
     hunt,
     menu,
     report,
@@ -33,6 +34,7 @@ app.add_typer(hunt.app, name="hunt")
 app.add_typer(deploy.app, name="deploy")
 app.add_typer(report.app, name="report")
 app.add_typer(menu.app, name="menu")
+app.add_typer(gui.app, name="gui")
 app.command("scrcpy", help="Mirror a device with scrcpy")(scrcpy.scrcpy)
 app.command("adb", context_settings=adbpass.SETTINGS,
             help="Run the installed adb directly: attack adb shell ...")(adbpass.adb)
