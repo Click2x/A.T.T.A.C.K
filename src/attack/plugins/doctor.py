@@ -1,6 +1,7 @@
 """`attack doctor`: find out why a device is not working, in plain language."""
 from __future__ import annotations
 
+import sys
 from dataclasses import dataclass
 
 import typer
@@ -78,16 +79,26 @@ def doctor(ctx: typer.Context,
         console.print(f"Installed: {path}\nzip sha256: {sha}\nCompare it with the checksum on "
                       "Google's platform-tools download page.")
     elif install:
-        from attack.core.net import NetError
-        console.print("Downloading Google platform-tools and verifying checksum...")
-        try:
-            path = pt.install()
-        except (NetError, pt.ChecksumError, RuntimeError) as e:
-            console.print(f"[red]Install failed:[/] {e}")
-            raise typer.Exit(1)
-        console.print(f"Installed: {path}")
+        _download_adb()
     adb = AdbClient(adb_path=pt.find_adb() or "adb")
     findings = diagnose(adb)
+    if findings and findings[0].title == "adb not found" and sys.stdin.isatty() and not install_from:
+        console.print("[yellow]adb (Android Debug Bridge) is not installed.[/]")
+        if typer.confirm("Download Google platform-tools now (checksum verified)?", default=True):
+            _download_adb()
+            adb = AdbClient(adb_path=pt.find_adb() or "adb")
+            findings = diagnose(adb)
     render(findings)
     if any(f.level == "fail" for f in findings):
         raise typer.Exit(1)
+
+
+def _download_adb() -> None:
+    from attack.core.net import NetError
+    console.print("Downloading Google platform-tools and verifying checksum...")
+    try:
+        path = pt.install()
+    except (NetError, pt.ChecksumError, RuntimeError) as e:
+        console.print(f"[red]Install failed:[/] {e}")
+        raise typer.Exit(1)
+    console.print(f"Installed: {path}")
