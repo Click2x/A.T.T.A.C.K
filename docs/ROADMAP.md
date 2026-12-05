@@ -5,6 +5,7 @@
 - [x] M3 debloat (journal, undo, tiers, UAD-ng import, dry-run)
 - [x] M4 hunt (watch + audit)
 - [x] Windows/Linux USB driver + charge-only-cable detection in doctor (see TROUBLESHOOTING.md)
+- [x] hunt: receiver/trigger analysis (--deep) - unverified on hardware
 - [ ] M2b app data via run-as (debuggable) and root
 - [x] M5 deploy (YAML manifest, XAPK/APKS, parallel, verification) - unvalidated on hardware; device-owner kiosk intentionally excluded
 - [x] M6 report/fleet (CSV/HTML/JSON, golden-profile diff) - unvalidated on hardware

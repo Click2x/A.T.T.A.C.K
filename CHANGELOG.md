@@ -1,6 +1,8 @@
 # Changelog
 
 ## [0.1.0a1] - 2026-12-05 (alpha)
+### Added (hunt --deep)
+- Receiver-based signals (watches installs, fires on unlock/screen-on/network change, starts at boot) via `cmd package query-receivers` and the dumpsys receiver table; `overlay_plus_wake_trigger` combo. `--no-deep` to skip.
 ### Added (doctor)
 - USB bus analysis: charge-only cable, missing driver (with VID/PID), debugging-off detection. docs/TROUBLESHOOTING.md.
 ### Added (reports)

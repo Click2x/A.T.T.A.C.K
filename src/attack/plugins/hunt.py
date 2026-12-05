@@ -138,6 +138,78 @@ def parse_package_dump(dump: str) -> dict[str, PkgMeta]:
     return metas
 
 
+COMPONENT_LINE = re.compile(r"^\s+[0-9a-f]{5,} ([\w.]+)/([\w.$]+) filter [0-9a-f]+")
+ACTION_LINE = re.compile(r'^\s+Action: "([^"]+)"')
+# action -> (signal label, weight). Droppers/adware commonly hang off these triggers.
+TRIGGER_ACTIONS = {
+    "android.intent.action.PACKAGE_ADDED": ("watches_installs", 2.0),
+    "android.intent.action.PACKAGE_REPLACED": ("watches_installs", 2.0),
+    "android.intent.action.PACKAGE_INSTALL": ("watches_installs", 2.0),
+    "android.intent.action.USER_PRESENT": ("fires_on_unlock", 1.5),
+    "android.intent.action.SCREEN_ON": ("fires_on_screen_on", 1.5),
+    "android.net.conn.CONNECTIVITY_CHANGE": ("fires_on_network_change", 1.0),
+    "android.intent.action.BOOT_COMPLETED": ("starts_at_boot", 0.5),
+    "android.intent.action.ACTION_POWER_CONNECTED": ("fires_on_charger", 0.5),
+}
+
+
+def parse_receiver_actions(dump: str) -> dict[str, set[str]]:
+    """component -> set of intent actions, from the 'Receiver Resolver Table' of dumpsys package."""
+    out: dict[str, set[str]] = {}
+    in_table = False
+    cur: str | None = None
+    for line in dump.splitlines():
+        if line.startswith("Receiver Resolver Table"):
+            in_table, cur = True, None
+            continue
+        if in_table and line and not line[0].isspace() and line.rstrip().endswith(":"):
+            in_table = False  # next top-level section
+        if not in_table:
+            continue
+        m = COMPONENT_LINE.match(line)
+        if m:
+            cur = f"{m.group(1)}/{m.group(2)}"
+            out.setdefault(cur, set())
+            continue
+        a = ACTION_LINE.match(line)
+        if a and cur:
+            out[cur].add(a.group(1))
+    return out
+
+
+def signals_for_actions(actions: set[str]) -> list[tuple[str, float]]:
+    seen: dict[str, float] = {}
+    for act in actions:
+        if act in TRIGGER_ACTIONS:
+            label, w = TRIGGER_ACTIONS[act]
+            seen[label] = w
+    return [(f"receiver:{k}", w) for k, w in sorted(seen.items())]
+
+
+def receiver_signals(dump: str) -> list[tuple[str, float]]:
+    """Signals from broadcast receivers found in a `dumpsys package <pkg>` dump."""
+    acts: set[str] = set()
+    for actions in parse_receiver_actions(dump).values():
+        acts |= actions
+    return signals_for_actions(acts)
+
+
+COMPONENT_BRIEF = re.compile(r"^\s*(?:name=)?([A-Za-z][\w]*(?:\.[\w]+)+)/[\w.$]+\s*$", re.M)
+
+
+def query_receivers(adb: AdbClient) -> dict[str, set[str]]:
+    """package -> trigger actions it has manifest receivers for, via `cmd package query-receivers`.
+
+    Second source alongside the dumpsys parse (either may be empty on a given Android version).
+    """
+    out: dict[str, set[str]] = {}
+    for act in TRIGGER_ACTIONS:
+        r = adb.shell(f"cmd package query-receivers --brief -a {act}", timeout=30)
+        for pkg in COMPONENT_BRIEF.findall(r.out):
+            out.setdefault(pkg, set()).add(act)
+    return out
+
+
 @dataclass
 class Finding:
     package: str
@@ -156,7 +228,7 @@ class Finding:
 
 def audit(adb: AdbClient, *, lists: dict | None = None, days: int = 14,
           sightings: set[str] | None = None, now: datetime | None = None,
-          huntlist: list | None = None) -> list[Finding]:
+          huntlist: list | None = None, deep: bool = True, max_deep: int = 60) -> list[Finding]:
     now = now or datetime.now()
     lists = lists or {}
     sightings = sightings or set()
@@ -220,6 +292,22 @@ def audit(adb: AdbClient, *, lists: dict | None = None, days: int = 14,
         m = metas.get(p)
         if m:
             fi.where = f"{fi.where} {m.code_path}".strip()
+    if deep:
+        cands = list(res) + sorted(allpk - sysp - set(res))
+        cands = sorted(set(cands), key=lambda p: -(res[p].score if p in res else 0))[:max_deep]
+        by_query = query_receivers(adb)
+        for p in cands:
+            dump = adb.shell(f"dumpsys package {p}", timeout=30).out
+            acts = set(by_query.get(p, set()))
+            for comp_actions in parse_receiver_actions(dump).values():
+                acts |= comp_actions
+            sigs = signals_for_actions(acts)
+            for sig, w in sigs:
+                f(p).add(sig, w)
+            has_trigger = any(x in ("receiver:fires_on_unlock", "receiver:fires_on_screen_on")
+                              for x, _ in sigs)
+            if has_trigger and p in res and "overlay" in res[p].signals:
+                f(p).add("overlay_plus_wake_trigger", 1.5)
     for p, e in hl.match(allpk, huntlist or []):
         if e.verdict == "benign":
             res.pop(p, None)
@@ -364,14 +452,16 @@ def audit_cmd(serial: str = typer.Option(None, "--serial", "-s"),
               days: int = typer.Option(14, help="flag installs/updates newer than this"),
               json_out: Path = typer.Option(None, "--json", help="write findings to file"),
               vt: bool = typer.Option(False, "--vt", help="hash lookup on VirusTotal (needs VT_API_KEY)"),
-              min_score: float = typer.Option(2.0)):
+              min_score: float = typer.Option(2.0),
+              deep: bool = typer.Option(True, "--deep/--no-deep",
+                                        help="also inspect receivers of candidate apps (slower)")):
     """Audit overlay/admin/accessibility/listener/unknown-sources/no-icon/unlisted/recent packages."""
     from attack.plugins.debloat import load_lists
     adb = _dev(serial)
     seen = set(load_sightings(adb.serial))
     entries = hl.load()
     findings = [x for x in audit(adb, lists=load_lists(), days=days, sightings=seen,
-                                 huntlist=entries) if x.score >= min_score]
+                                 huntlist=entries, deep=deep) if x.score >= min_score]
     hits = hl.match(parse_pkg_list(adb.shell("pm list packages").out), entries)
     tb = Table("level", "score", "package", "where", "signals")
     tb.columns[2].overflow = "fold"
