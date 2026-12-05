@@ -1,1 +1,49 @@
-# A.T.T.A.C.K
+# A.T.T.A.C.K.
+**Android Total Toolkit: Audit, Clean, Kill/Keep.** Safe, reversible Android device management over adb, for devices you own or administer.
+
+No lock-screen/FRP bypass, no exploits. Read [DISCLAIMER.md](DISCLAIMER.md) and [SECURITY.md](SECURITY.md).
+
+## Quickstart
+Windows (PowerShell):
+```powershell
+irm https://raw.githubusercontent.com/<you>/attack/main/scripts/install.ps1 | iex
+```
+Linux/macOS:
+```bash
+curl -fsSL https://raw.githubusercontent.com/<you>/attack/main/scripts/install.sh | bash
+```
+No install:
+```bash
+uvx --from git+https://github.com/<you>/attack attack doctor
+pipx install git+https://github.com/<you>/attack
+```
+(Replace `<you>` once the repo is hosted.) The installers clone to `~/.attack`, make a venv, and self-update with `git pull` on each run.
+
+## Commands (v0.1 MVP)
+| Command | What it does |
+|---|---|
+| `attack doctor [--install]` | Finds adb, explains drivers / charge-only cable / unauthorized / offline / multi-device. `--install` downloads Google platform-tools with checksum verification |
+| `attack scan` | Fingerprints device (model, SoC, Android, build, patch, bootloader, root, storage, packages) into a JSON profile |
+| `attack backup [--media] [--personal] [--app-data] [--system]` | Versioned backup; manifest lists everything skipped and why |
+| `attack restore [PATH]` | Reinstalls missing apps (incl. split APKs) |
+| `attack debloat import / list / apply / undo` | Reversible `pm uninstall -k --user 0` or `pm disable-user`, undo journal, tiers, dry-run |
+| `attack hunt watch` / `hunt audit` | Live foreground-app watcher; overlay/admin/accessibility/listener/unknown-sources/no-icon/unlisted/recent-install audit with scoring |
+
+Every mutating command supports `--dry-run`, asks for confirmation (`--yes` to skip), and logs to `~/.attack-data/logs/`. Use `--serial` when more than one device is connected.
+
+Typical adware session: `doctor` -> `scan` -> `backup` -> `hunt watch` (trigger an ad) -> `hunt audit` -> `debloat apply -p <pkg> --mode disable --dry-run` -> apply -> `debloat undo` if anything breaks.
+
+## Honest limits
+- Android 12+ blocks most app-data backup without root; the manifest says what was skipped.
+- Disabling/removing for user 0 does not delete the system APK; a factory reset brings it back.
+- The `hunt` parsers are tested against fixtures, not yet validated on real hardware. See [docs/DEVICE_NOTES](docs/DEVICE_NOTES).
+- Not yet built: deploy, report/fleet, interactive menu, TUI (see [docs/ROADMAP.md](docs/ROADMAP.md)).
+
+Research and competitor survey: [docs/COMPETITIVE_ANALYSIS.md](docs/COMPETITIVE_ANALYSIS.md).
+
+## Development
+```bash
+python -m venv .venv && . .venv/bin/activate && pip install -e ".[dev]"
+pytest -q && ruff check .
+```
+Tests use a fake adb runner; none touch a real device.

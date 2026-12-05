@@ -1,0 +1,31 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "attack-android"
+version = "0.1.0"
+description = "A.T.T.A.C.K. - Android Total Toolkit: Audit, Clean, Kill/Keep. Safe, reversible Android device management over adb."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["typer>=0.12", "rich>=13", "pyyaml>=6"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.5"]
+
+[project.scripts]
+attack = "attack.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/attack"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["B008", "B904", "E501"]

@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+dist/
+.pytest_cache/
+.ruff_cache/
+# never commit real device data
+backups/
+profiles/
+logs/
+*.ab
