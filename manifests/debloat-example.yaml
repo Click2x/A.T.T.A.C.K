@@ -1,0 +1,5 @@
+# attack debloat apply --profile manifests/debloat-example.yaml --dry-run
+packages:
+  - com.example.adware
+patterns:
+  - "com.facebook.*"
