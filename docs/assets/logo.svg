@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="A.T.T.A.C.K. logo">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3ddc84"/><stop offset="1" stop-color="#0f9d58"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="48" fill="#0d1117"/>
+  <!-- phone outline -->
+  <rect x="84" y="44" width="88" height="168" rx="16" fill="none" stroke="url(#g)" stroke-width="8"/>
+  <rect x="112" y="54" width="32" height="6" rx="3" fill="url(#g)"/>
+  <!-- crosshair -->
+  <circle cx="128" cy="128" r="40" fill="none" stroke="#ff5a5f" stroke-width="6"/>
+  <circle cx="128" cy="128" r="6" fill="#ff5a5f"/>
+  <g stroke="#ff5a5f" stroke-width="6" stroke-linecap="round">
+    <path d="M128 70v26M128 160v26M70 128h26M160 128h26"/>
+  </g>
+</svg>
