@@ -7,6 +7,12 @@
 No lock-screen/FRP bypass, no exploits. Read [DISCLAIMER.md](DISCLAIMER.md) and [SECURITY.md](SECURITY.md).
 
 ## Quickstart
+**Windows, easiest:** download [`attack.bat`](attack.bat) and double-click it. It installs Python (via winget) if missing, fetches the code, downloads and checksum-verifies Google platform-tools, then opens a menu (doctor, scan, backup, hunt, disable/undo, Wi-Fi connect, update). Or one line in `cmd`:
+```bat
+curl -L -o attack.bat https://raw.githubusercontent.com/Click2x/a.t.t.a.c.k/main/attack.bat && attack.bat
+```
+(The .bat is alpha and untested on real Windows machines so far; tell me what breaks.)
+
 Windows (PowerShell):
 ```powershell
 irm https://raw.githubusercontent.com/Click2x/a.t.t.a.c.k/main/scripts/install.ps1 | iex
