@@ -114,6 +114,16 @@ def start_job(argv: list[str]) -> str:
     return jid
 
 
+def lookup(packages: list[str]) -> dict:
+    """Huntlist verdict/summary for each package (for the live watch view)."""
+    from attack.plugins import huntlist as hl
+    entries = hl.load()
+    out = {}
+    for pkg, e in hl.match(set(packages), entries):
+        out[pkg] = {"verdict": e.verdict, "confidence": e.confidence, "summary": e.summary}
+    return out
+
+
 def devices() -> list[dict]:
     from attack.adb.client import AdbClient
     from attack.adb.devices import EXPLAIN, list_devices
@@ -197,6 +207,9 @@ def make_handler(token: str, port: int):
                 except BadRequest as e:
                     return self._send(400, json.dumps({"error": str(e)}))
                 return self._send(200, json.dumps({"job": start_job(argv), "cmd": "attack " + " ".join(argv)}))
+            if self.path == "/api/lookup":
+                pk = [x for x in (data.get("packages") or []) if isinstance(x, str) and PKG.match(x)][:50]
+                return self._send(200, json.dumps(lookup(pk)))
             if self.path == "/api/cancel":
                 with LOCK:
                     j = JOBS.get(data.get("job", ""))

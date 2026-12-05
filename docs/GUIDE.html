@@ -64,6 +64,7 @@ attack gui --no-browser # just print the address</code></pre>
 <h3 id="hunt">Hunt: finding adware</h3>
 <p><b>Audit device</b> scores every package on overlay permission, accessibility, device-admin, hidden launcher icon, system-but-unlisted, sideloading and recent install, then checks the bundled <b>huntlist</b> of known packages. <b>Watch foreground app</b> logs which app is on screen: start it, wait for an ad, and the culprit is named.</p>
 <figure><img src="assets/screens/gui-hunt.png" alt="Hunt audit"><figcaption>Audit results. Higher score = more suspicious. Huntlist matches are called out below the table.</figcaption></figure>
+<figure><img src="assets/screens/gui-watch.png" alt="Live watch"><figcaption>Live watch: each change of foreground app is listed with where it lives and any huntlist verdict. Here the simulated popup comes from <code>com.incar.update</code>, a system app on the watch list.</figcaption></figure>
 <div class="note">A high score is a lead, not a verdict. Read the evidence, check <code>dumpsys package</code>, and disable (don't delete) first.</div>
 
 <h3 id="debloat">Debloat and undo</h3>

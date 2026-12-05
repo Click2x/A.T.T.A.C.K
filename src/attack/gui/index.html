@@ -43,6 +43,10 @@ pre{background:#010409;border:1px solid var(--line);border-radius:10px;padding:1
 dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:22px;max-width:480px}
 dialog::backdrop{background:#000a}
 .hide{display:none}
+.live td,.live th{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;font-size:14px}
+.live{width:100%;border-collapse:collapse}.pill{white-space:nowrap;border-radius:99px;padding:1px 9px;font-size:12px;font-weight:700}
+.p-sus{background:#4a1518;color:var(--red)}.p-watch{background:#3a2a05;color:var(--amber)}.p-junk{background:#2a2f36;color:var(--mute)}.p-sys{background:#3a2a05;color:var(--amber)}.p-ok{background:#12301f;color:var(--green)}
+.pulse{animation:pl 1.2s infinite}@keyframes pl{50%{opacity:.35}}
 .banner{background:#102418;border:1px solid #1d4a2f;border-radius:10px;padding:10px 14px;margin-bottom:18px;color:#9be7b9;font-size:13px}
 </style>
 </head>
@@ -131,8 +135,11 @@ const V={
  report(){return `<h1>Report</h1><p class="sub">Inventory of connected devices.</p>${deviceCard()}<div class="card"><button class="btn" id="go">Build inventory</button></div>${outBox()}`;},
  hunt(){return `<h1>Hunt</h1><p class="sub">Look for overlay, accessibility, device-admin and hidden apps, and compare against the huntlist.</p>${deviceCard()}
    <div class="card"><div class="row"><button class="btn" id="a1">Audit device</button><button class="btn ghost" id="a2">Huntlist check</button>
-   <button class="btn ghost" id="a3">Watch foreground app</button><button class="btn ghost" id="a4">Show huntlist</button></div>
-   <div class="hint">Watch: leave it running, wait for an ad, and the app on screen is logged.</div></div>${outBox()}`;},
+   <button class="btn ghost" id="a3">Live watch (wait for an ad)</button><button class="btn ghost" id="a4">Show huntlist</button></div>
+   <div class="hint">Live watch: leave it running, wait for an ad, and the app on screen is listed below.</div></div>
+   <div class="card hide" id="wcard"><div class="row" style="justify-content:space-between"><b><span class="dot ok pulse" id="wdot"></span><span id="wtitle">Watching...</span></b><button class="btn ghost" id="wstop">Stop</button></div>
+   <table class="live" style="margin-top:10px"><thead><tr><th>Time</th><th>App on screen</th><th>Where</th><th>Verdict</th></tr></thead><tbody id="wrows"></tbody></table>
+   <div class="hint" id="wnote"></div></div>${outBox()}`;},
  debloat(){return `<h1>Debloat</h1><p class="sub">Disable is the gentlest option. Everything is journaled and can be restored.</p>${deviceCard()}
    <div class="card"><div class="row"><button class="btn ghost" id="list">List packages</button><button class="btn ghost" id="pu">Preview undo</button></div>
    <label>Package names (space or comma separated)</label><input type="text" id="pk" placeholder="com.example.adware">
@@ -145,11 +152,33 @@ const V={
    <div class="chk"><input type="checkbox" id="system"><label style="margin:0;color:inherit">System APKs (large)</label></div>
    <div class="row" style="margin-top:12px"><button class="btn ghost" id="prev">Preview</button><button class="btn" id="apply">Start backup...</button></div></div>${outBox()}`;},
 };
+async function liveWatch(){
+  const card=$("#wcard");card.classList.remove("hide");$("#wrows").innerHTML="";$("#wnote").textContent="";$("#wtitle").textContent="Watching... trigger the ad now";$("#wdot").classList.add("pulse");
+  let r;try{r=await api("/api/run",{action:"hunt_watch",params:{serial:state.serial}});}catch(e){$("#wnote").textContent=e.message;return;}
+  const stop=()=>api("/api/cancel",{job:r.job});$("#wstop").onclick=stop;
+  let pos=0,buf="";const seen={};
+  const LINE=/^(\d\d:\d\d:\d\d)\s+(\S+)\s+(\S+)\s*(.*)$/;
+  for(;;){
+    const p=await api(`/api/job/${r.job}?since=${pos}`);pos=p.len;buf+=p.out;
+    const lines=buf.split("\n");buf=lines.pop();
+    for(const ln of lines){const m=LINE.exec(ln.trim());if(!m)continue;
+      const [,t,pkg,act,path]=m;let info={};
+      try{info=(await api("/api/lookup",{packages:[pkg]}))[pkg]||{};}catch(e){}
+      const sys=/^\/(system|product|vendor|system_ext)\b/.test(path);
+      let pill=info.verdict?`<span class="pill ${info.verdict==="suspect"?"p-sus":info.verdict==="watch"?"p-watch":info.verdict==="junk"?"p-junk":"p-ok"}">${esc(info.verdict)}</span>`:(sys?`<span class="pill p-sys">system app</span>`:`<span class="pill p-ok">user app</span>`);
+      seen[pkg]=(seen[pkg]||0)+1;
+      $("#wrows").insertAdjacentHTML("afterbegin",`<tr><td>${esc(t)}</td><td><b>${esc(pkg)}</b><div style="color:var(--mute);font-size:12px">${esc(act)}</div>${info.summary?`<div style="font-size:12px;color:var(--amber)">${esc(info.summary)}</div>`:""}</td><td style="font-size:12px;color:var(--mute)">${esc(path)}</td><td>${pill}</td></tr>`);
+    }
+    if(p.done){$("#wtitle").textContent="Stopped";$("#wdot").classList.remove("pulse");
+      $("#wnote").textContent=Object.keys(seen).length?"Anything that appears right when the ad shows, and is not your launcher or a Google app, is your lead.":"Nothing was seen.";return;}
+    await new Promise(r=>setTimeout(r,700));
+  }
+}
 const B={
  doctor(){$("#go").onclick=()=>run("doctor");},
  scan(){$("#go").onclick=()=>run("scan");},
  report(){$("#go").onclick=()=>run("report");},
- hunt(){$("#a1").onclick=()=>run("hunt_audit");$("#a2").onclick=()=>run("hunt_check");$("#a3").onclick=()=>run("hunt_watch");$("#a4").onclick=()=>run("hunt_list");},
+ hunt(){$("#a1").onclick=()=>run("hunt_audit");$("#a2").onclick=()=>run("hunt_check");$("#a3").onclick=liveWatch;$("#a4").onclick=()=>run("hunt_list");},
  debloat(){
   const P=()=>({packages:$("#pk").value,mode:$("#mode").value});
   $("#list").onclick=()=>run("debloat_list");

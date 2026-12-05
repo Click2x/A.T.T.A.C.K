@@ -3,6 +3,7 @@
 ## [0.1.0a9] (alpha)
 ### Added
 - `attack gui`: local browser front end (127.0.0.1 only, per-run token, fixed action whitelist). Changes are always previewed (dry run) and confirmed first.
+- GUI Hunt: live watch view (foreground app timeline with system/user tag and huntlist verdict).
 - Illustrated user guide: `docs/GUIDE.html` (and a single-file `docs/ATTACK-Guide-standalone.html`). Screenshots use a simulated device.
 
 ## [0.1.0a8] (alpha)

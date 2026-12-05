@@ -80,3 +80,9 @@ def test_run_job_end_to_end(live):
     with pytest.raises(urllib.error.HTTPError) as e:
         _req(port, "/api/run", tok, {"action": "debloat_apply", "params": {"packages": "com.a"}})
     assert e.value.code == 400
+
+
+def test_lookup_returns_huntlist_verdict():
+    out = g.lookup(["com.incar.update", "com.not.listed"])
+    assert out["com.incar.update"]["verdict"] in ("suspect", "watch")
+    assert "com.not.listed" not in out
