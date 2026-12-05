@@ -119,9 +119,14 @@ if defined S (set "SERIALARG=--serial %S%") else set "SERIALARG="
 goto :menu
 
 :shell
-set "PATH=%VENV%\Scripts;%USERPROFILE%\.attack-data\platform-tools\platform-tools;%PATH%"
-echo 'attack' and 'adb' now work here. Type 'exit' to return.
-cmd /k
+rem Typing 'attack' in a folder that contains attack.bat would re-run this menu, so we
+rem (1) leave that folder and (2) define macros that always point at the real programs.
+set "ADBEXE=%USERPROFILE%\.attack-data\platform-tools\platform-tools\adb.exe"
+> "%HOMEDIR%\macros.txt" echo attack="%ATTACK%" $*
+>> "%HOMEDIR%\macros.txt" echo adb="%ADBEXE%" $*
+cd /d "%USERPROFILE%"
+echo 'attack' and 'adb' work here (e.g. attack adb devices). Type 'exit' to return to the menu.
+cmd /k doskey /macrofile="%HOMEDIR%\macros.txt"
 goto :menu
 
 :update_quiet
