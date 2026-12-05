@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "attack-android"
-version = "0.1.0a1"
+version = "0.1.0a2"
 description = "A.T.T.A.C.K. - Android Total Toolkit: Audit, Clean, Kill/Keep. Safe, reversible Android device management over adb."
 readme = "README.md"
 requires-python = ">=3.11"

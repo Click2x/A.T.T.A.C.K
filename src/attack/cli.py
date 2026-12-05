@@ -20,13 +20,17 @@ app.command("adb", context_settings=adbpass.SETTINGS,
             help="Run the installed adb directly: attack adb shell ...")(adbpass.adb)
 
 
-@app.callback()
-def _root(ctx: typer.Context, version: bool = typer.Option(False, "--version", is_eager=True),
-          verbose: bool = typer.Option(False, "--verbose", "-v")):
-    _log.setup(verbose)
-    if version:
+def _version(value: bool):
+    if value:
         typer.echo(__version__)
         raise typer.Exit()
+
+
+@app.callback()
+def _root(ctx: typer.Context,
+          version: bool = typer.Option(False, "--version", callback=_version, is_eager=True),
+          verbose: bool = typer.Option(False, "--verbose", "-v")):
+    _log.setup(verbose)
     if ctx.invoked_subcommand:
         typer.secho(f"A.T.T.A.C.K. {__version__} (ALPHA: read-only commands first, "
                     "back up before changing anything)", fg="yellow", err=True)

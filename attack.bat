@@ -3,6 +3,7 @@ rem A.T.T.A.C.K. launcher (ALPHA). Double-click or run from cmd. Installs everyt
 setlocal EnableExtensions EnableDelayedExpansion
 title A.T.T.A.C.K. (ALPHA)
 set "REPO=https://github.com/Click2x/a.t.t.a.c.k"
+set "ZIP=%REPO%/archive/refs/heads/main.zip"
 set "HOMEDIR=%USERPROFILE%\.attack"
 set "VENV=%HOMEDIR%\.venv"
 set "ATTACK=%VENV%\Scripts\attack.exe"
@@ -22,8 +23,10 @@ goto :menu
 
 :menu
 cls
+set "VER="
+for /f "delims=" %%V in ('"%ATTACK%" --version 2^>nul') do set "VER=%%V"
 echo ============================================================
-echo   A.T.T.A.C.K.  -  Audit, Clean, Kill/Keep        [ALPHA]
+echo   A.T.T.A.C.K.  -  Audit, Clean, Kill/Keep        [ALPHA %VER%]
 echo ============================================================
 if defined SERIALARG (echo   Device: %SERIALARG:~-40%) else (echo   Device: auto ^(only one allowed^))
 echo.
@@ -130,21 +133,21 @@ cmd /k doskey /macrofile="%HOMEDIR%\macros.txt"
 goto :menu
 
 :update_quiet
-call :update >nul 2>&1
+call :update >> "%HOMEDIR%\update.log" 2>&1
 exit /b 0
 
 :update
-echo Updating...
-if exist "%HOMEDIR%\.git" (
-  where git >nul 2>&1 && git -C "%HOMEDIR%" pull --ff-only
-) else (
-  call :fetch_zip
+echo Updating A.T.T.A.C.K. ...
+"%VENV%\Scripts\python.exe" -m pip install -q --force-reinstall "%ZIP%"
+if errorlevel 1 (
+  echo.
+  echo UPDATE FAILED. Check your internet connection and try again. Details: %HOMEDIR%\update.log
+  exit /b 1
 )
-"%VENV%\Scripts\pip.exe" install -q -e "%HOMEDIR%"
+for /f "delims=" %%V in ('"%ATTACK%" --version 2^>nul') do echo Now running version %%V
 exit /b 0
 
 :bootstrap
-rem 1) Python 3.11+
 set "PY="
 call :findpy
 if not defined PY (
@@ -157,19 +160,9 @@ if not defined PY (
   echo Could not find or install Python 3.11+. Install it from https://www.python.org/downloads/ and run this again.
   exit /b 1
 )
-rem 2) Source code: git if present, otherwise zip download
-if exist "%HOMEDIR%\.git" (
-  git -C "%HOMEDIR%" pull --ff-only
-) else (
-  where git >nul 2>&1 && ( git clone "%REPO%.git" "%HOMEDIR%" ) || call :fetch_zip
-)
-if not exist "%HOMEDIR%\pyproject.toml" (
-  echo Could not download A.T.T.A.C.K. Check your internet connection.
-  exit /b 1
-)
-rem 3) Virtual env + install
+if not exist "%HOMEDIR%" mkdir "%HOMEDIR%"
 if not exist "%VENV%\Scripts\python.exe" %PY% -m venv "%VENV%"
-"%VENV%\Scripts\pip.exe" install -q -e "%HOMEDIR%"
+"%VENV%\Scripts\python.exe" -m pip install -q "%ZIP%"
 if not exist "%ATTACK%" exit /b 1
 exit /b 0
 
@@ -179,13 +172,6 @@ for %%P in ("py -3" "python") do (
     %%~P -c "import sys;sys.exit(0 if sys.version_info>=(3,11) else 1)" >nul 2>&1 && set "PY=%%~P"
   )
 )
-exit /b 0
-
-:fetch_zip
-echo Downloading source zip...
-if exist "%TEMP%\attack-src" rmdir /s /q "%TEMP%\attack-src"
-powershell -NoProfile -Command "Invoke-WebRequest -UseBasicParsing -Uri '%REPO%/archive/refs/heads/main.zip' -OutFile '%TEMP%\attack.zip'; Expand-Archive -Force '%TEMP%\attack.zip' '%TEMP%\attack-src'"
-for /d %%D in ("%TEMP%\attack-src\*") do robocopy "%%D" "%HOMEDIR%" /E /XD .venv >nul
 exit /b 0
 
 :fail

@@ -77,3 +77,12 @@ def test_adb_passthrough_forwards_args(monkeypatch):
     monkeypatch.setattr(adbpass.subprocess, "call", lambda a: seen.append(a) or 0)
     r = CliRunner().invoke(app, ["adb", "shell", "pm", "list", "packages", "-d"])
     assert r.exit_code == 0 and seen == [["/x/adb", "shell", "pm", "list", "packages", "-d"]]
+
+
+def test_version_flag_prints_only_version():
+    from typer.testing import CliRunner
+
+    from attack import __version__
+    from attack.cli import app
+    r = CliRunner().invoke(app, ["--version"])
+    assert r.exit_code == 0 and r.output.strip() == __version__
