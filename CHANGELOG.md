@@ -1,6 +1,8 @@
 # Changelog
 
 ## [0.1.0a1] - 2026-12-05 (alpha)
+### Added (doctor)
+- USB bus analysis: charge-only cable, missing driver (with VID/PID), debugging-off detection. docs/TROUBLESHOOTING.md.
 ### Added (reports)
 - `attack report inventory/golden/diff`, launcher menu item R, docs/REPORTS.md.
 ### Added (deploy)

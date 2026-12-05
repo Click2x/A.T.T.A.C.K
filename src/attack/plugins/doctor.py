@@ -10,6 +10,7 @@ from rich.table import Table
 from attack.adb.client import AdbClient
 from attack.adb.devices import EXPLAIN, list_devices
 from attack.bootstrap import platform_tools as pt
+from attack.bootstrap import usbscan
 from attack.core.safety import console
 
 app = typer.Typer(help="Diagnose adb, drivers, cables and device authorisation.")
@@ -22,7 +23,7 @@ class Finding:
     fix: str = ""
 
 
-def diagnose(adb: AdbClient) -> list[Finding]:
+def diagnose(adb: AdbClient, usb: list | None = None) -> list[Finding]:
     out: list[Finding] = []
     ver = adb.version()
     if not ver:
@@ -34,12 +35,18 @@ def diagnose(adb: AdbClient) -> list[Finding]:
 
     devs = list_devices(adb)
     if not devs:
-        out.append(Finding(
-            "fail", "No devices detected",
-            "1) Use a data cable (many are charge-only: if the device does not show a USB "
-            "'File transfer' prompt, swap the cable). 2) Enable Developer options (tap Build "
-            "number 7x) then USB debugging. 3) Set USB mode to File transfer. 4) Try another "
-            "port, avoid hubs. " + pt.windows_driver_hint()))
+        if usb is None:
+            usb = usbscan.scan(adb.runner)
+        if usb is not None:
+            for lvl, title, fix in usbscan.analyze(usb):
+                out.append(Finding(lvl, title, fix))
+        else:
+            out.append(Finding(
+                "fail", "No devices detected",
+                "1) Use a data cable (many are charge-only: if the device does not show a USB "
+                "'File transfer' prompt, swap the cable). 2) Enable Developer options (tap Build "
+                "number 7x) then USB debugging. 3) Set USB mode to File transfer. 4) Try another "
+                "port, avoid hubs. " + pt.windows_driver_hint()))
         return out
 
     usable = [d for d in devs if d.usable]

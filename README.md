@@ -31,7 +31,7 @@ The installers clone to `~/.attack`, make a venv, and self-update with `git pull
 ## Commands (v0.1 MVP)
 | Command | What it does |
 |---|---|
-| `attack doctor [--install]` | Finds adb, explains drivers / charge-only cable / unauthorized / offline / multi-device. `--install` downloads Google platform-tools with checksum verification |
+| `attack doctor [--install]` | Finds adb, inspects the USB bus (Windows/Linux) to tell charge-only cable from missing driver from USB-debugging-off, and explains unauthorized / offline / multi-device ([details](docs/TROUBLESHOOTING.md)). `--install` downloads Google platform-tools with checksum verification |
 | `attack scan` | Fingerprints device (model, SoC, Android, build, patch, bootloader, root, storage, packages) into a JSON profile |
 | `attack backup [--media] [--personal] [--app-data] [--system]` | Versioned backup; manifest lists everything skipped and why |
 | `attack restore [PATH]` | Reinstalls missing apps (incl. split APKs) |
