@@ -1,6 +1,8 @@
 # Changelog
 
 ## [0.1.0a1] - 2026-12-05 (alpha)
+### Added (reports)
+- `attack report inventory/golden/diff`, launcher menu item R, docs/REPORTS.md.
 ### Added (deploy)
 - `attack deploy init/run/verify`, launcher menu item D, docs/DEPLOY.md.
 ### Added (huntlist)

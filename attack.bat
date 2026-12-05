@@ -44,12 +44,14 @@ echo   7  Undo        - restore packages ATTACK disabled
 echo   8  Wi-Fi connect to a device by IP
 echo   9  Choose device serial (when several are plugged in)
 echo   D  Deploy      - install apps / settings from a manifest
+echo   R  Report      - inventory of connected devices (HTML/CSV/JSON)
 echo   U  Update A.T.T.A.C.K.
 echo   C  Command prompt with 'attack' available
 echo   Q  Quit
 echo.
-choice /c 123456789UCQD /n /m "Choose: "
+choice /c 123456789UCQDR /n /m "Choose: "
 set "C=%errorlevel%"
+if "%C%"=="14" goto :report
 if "%C%"=="13" goto :deploy
 if "%C%"=="12" goto :eof
 if "%C%"=="11" goto :shell
@@ -140,6 +142,17 @@ echo.
 choice /m "Deploy for real?"
 if errorlevel 2 goto :menu
 "%ATTACK%" deploy run "%MAN%" %SERIALARG%
+pause
+goto :menu
+
+:report
+echo.
+echo Scanning all connected devices and writing an inventory report...
+"%ATTACK%" report inventory --all
+echo.
+echo Reports are in %USERPROFILE%\.attack-data\reports
+choice /m "Open that folder?"
+if not errorlevel 2 start "" "%USERPROFILE%\.attack-data\reports"
 pause
 goto :menu
 

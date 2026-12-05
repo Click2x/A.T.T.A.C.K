@@ -6,7 +6,7 @@
 - [x] M4 hunt (watch + audit)
 - [ ] M2b app data via run-as (debuggable) and root
 - [x] M5 deploy (YAML manifest, XAPK/APKS, parallel, verification) - unvalidated on hardware; device-owner kiosk intentionally excluded
-- [ ] M6 report/fleet (CSV/HTML/JSON, golden-profile diff)
+- [x] M6 report/fleet (CSV/HTML/JSON, golden-profile diff) - unvalidated on hardware
 - [ ] M7 interactive menu, TUI, wireless pairing helper, scrcpy helper
 - [ ] Reddit/XDA research pass (see COMPETITIVE_ANALYSIS.md)
 - [ ] Validate hunt/doctor on real devices (T606 tablet, ecobee-related Android device)
