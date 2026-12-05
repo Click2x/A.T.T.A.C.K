@@ -5,7 +5,7 @@ import typer
 
 from attack import __version__
 from attack.core import log as _log
-from attack.plugins import adbpass, backup, connect, debloat, doctor, hunt, scan
+from attack.plugins import adbpass, backup, connect, debloat, deploy, doctor, hunt, scan
 
 app = typer.Typer(help="A.T.T.A.C.K. Android Total Toolkit: Audit, Clean, Kill/Keep.",
                   no_args_is_help=True)
@@ -16,6 +16,7 @@ app.add_typer(backup.app, name="backup")
 app.add_typer(backup.restore_app, name="restore")
 app.add_typer(debloat.app, name="debloat")
 app.add_typer(hunt.app, name="hunt")
+app.add_typer(deploy.app, name="deploy")
 app.command("adb", context_settings=adbpass.SETTINGS,
             help="Run the installed adb directly: attack adb shell ...")(adbpass.adb)
 

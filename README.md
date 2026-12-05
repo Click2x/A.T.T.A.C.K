@@ -37,6 +37,7 @@ The installers clone to `~/.attack`, make a venv, and self-update with `git pull
 | `attack restore [PATH]` | Reinstalls missing apps (incl. split APKs) |
 | `attack debloat import / list / apply / undo` | Reversible `pm uninstall -k --user 0` or `pm disable-user`, undo journal, tiers, dry-run |
 | `attack wifi connect IP[:PORT]` / `wifi pair IP:PORT CODE` | Wireless adb for devices on your network |
+| `attack deploy init/run/verify` | Install APK/XAPK/APKS + permissions, settings, Wi-Fi, launcher to one or many devices from a YAML manifest, with verification ([docs](docs/DEPLOY.md)) |
 | `attack hunt check` / `hunt list` / `hunt add` / `hunt import` | Match installed packages against the [huntlist](docs/HUNTLIST.md); red alert + exit code 2 on suspects |
 | `attack hunt watch` / `hunt audit` | Live foreground-app watcher; overlay/admin/accessibility/listener/unknown-sources/no-icon/unlisted/recent-install audit with scoring |
 
@@ -48,7 +49,7 @@ Typical adware session: `doctor` -> `scan` -> `backup` -> `hunt watch` (trigger 
 - Android 12+ blocks most app-data backup without root; the manifest says what was skipped.
 - Disabling/removing for user 0 does not delete the system APK; a factory reset brings it back.
 - The `hunt` parsers are tested against fixtures, not yet validated on real hardware. See [docs/DEVICE_NOTES](docs/DEVICE_NOTES).
-- Not yet built: deploy, report/fleet, interactive menu, TUI (see [docs/ROADMAP.md](docs/ROADMAP.md)).
+- Not yet built: report/fleet, interactive menu, TUI (see [docs/ROADMAP.md](docs/ROADMAP.md)).
 
 Research and competitor survey: [docs/COMPETITIVE_ANALYSIS.md](docs/COMPETITIVE_ANALYSIS.md).
 

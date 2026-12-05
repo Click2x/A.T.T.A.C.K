@@ -5,7 +5,7 @@
 - [x] M3 debloat (journal, undo, tiers, UAD-ng import, dry-run)
 - [x] M4 hunt (watch + audit)
 - [ ] M2b app data via run-as (debuggable) and root
-- [ ] M5 deploy (YAML manifest, XAPK/APKS, parallel, kiosk config, verification)
+- [x] M5 deploy (YAML manifest, XAPK/APKS, parallel, verification) - unvalidated on hardware; device-owner kiosk intentionally excluded
 - [ ] M6 report/fleet (CSV/HTML/JSON, golden-profile diff)
 - [ ] M7 interactive menu, TUI, wireless pairing helper, scrcpy helper
 - [ ] Reddit/XDA research pass (see COMPETITIVE_ANALYSIS.md)

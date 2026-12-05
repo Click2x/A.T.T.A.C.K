@@ -1,6 +1,8 @@
 # Changelog
 
 ## [0.1.0a1] - 2026-12-05 (alpha)
+### Added (deploy)
+- `attack deploy init/run/verify`, launcher menu item D, docs/DEPLOY.md.
 ### Added (huntlist)
 - Bundled `huntlist.yaml` with verdicts (suspect/watch/junk/benign), `hunt check/list/add/import`, loud alerts in `hunt audit`, benign suppression, local override list. See docs/HUNTLIST.md.
 ### Fixed

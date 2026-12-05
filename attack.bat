@@ -43,12 +43,14 @@ echo   6  Disable a package (dry-run first, reversible)
 echo   7  Undo        - restore packages ATTACK disabled
 echo   8  Wi-Fi connect to a device by IP
 echo   9  Choose device serial (when several are plugged in)
+echo   D  Deploy      - install apps / settings from a manifest
 echo   U  Update A.T.T.A.C.K.
 echo   C  Command prompt with 'attack' available
 echo   Q  Quit
 echo.
-choice /c 123456789UCQ /n /m "Choose: "
+choice /c 123456789UCQD /n /m "Choose: "
 set "C=%errorlevel%"
+if "%C%"=="13" goto :deploy
 if "%C%"=="12" goto :eof
 if "%C%"=="11" goto :shell
 if "%C%"=="10" ( call :update & pause & goto :menu )
@@ -123,6 +125,22 @@ echo.
 set "S="
 set /p "S=Paste the serial to use (blank = auto): "
 if defined S (set "SERIALARG=--serial %S%") else set "SERIALARG="
+goto :menu
+
+:deploy
+echo.
+echo Deploy installs apps and settings from a YAML manifest. Need one? Run: attack deploy init
+set "MAN="
+set /p "MAN=Path to manifest (blank to cancel): "
+if not defined MAN goto :menu
+echo.
+echo --- DRY RUN ---
+"%ATTACK%" deploy run "%MAN%" --dry-run %SERIALARG%
+echo.
+choice /m "Deploy for real?"
+if errorlevel 2 goto :menu
+"%ATTACK%" deploy run "%MAN%" %SERIALARG%
+pause
 goto :menu
 
 :shell
