@@ -9,15 +9,19 @@ set "VENV=%HOMEDIR%\.venv"
 set "ATTACK=%VENV%\Scripts\attack.exe"
 set "SERIALARG="
 
+echo.
+echo  A.T.T.A.C.K. launcher [ALPHA]
+echo  ------------------------------------------------------------
 if not exist "%ATTACK%" (
-  echo First run: setting up A.T.T.A.C.K. ^(Python, code, adb^). This takes a minute.
+  echo  First run: setting up everything. This takes a minute or two.
   call :bootstrap || goto :fail
-  echo Downloading Google platform-tools ^(checksum verified^)...
+  echo  Downloading Google platform-tools ^(checksum verified^)...
   "%ATTACK%" doctor --install
   echo.
   pause
 ) else (
-  call :update_quiet
+  call :boot_check
+  timeout /t 2 /nobreak >nul
 )
 goto :menu
 
@@ -132,26 +136,65 @@ echo 'attack' and 'adb' work here (e.g. attack adb devices). Type 'exit' to retu
 cmd /k doskey /macrofile="%HOMEDIR%\macros.txt"
 goto :menu
 
-:update_quiet
-call :update >> "%HOMEDIR%\update.log" 2>&1
+:boot_check
+set "CUR="
+for /f "delims=" %%V in ('"%ATTACK%" --version 2^>nul') do set "CUR=%%V"
+echo  [1/3] Installed version: %CUR%
+echo  [2/3] Checking for updates...
+call :remote_sha
+set "LOCAL="
+if exist "%HOMEDIR%\installed.sha" set /p LOCAL=<"%HOMEDIR%\installed.sha"
+if not defined REMOTE (
+  echo        Could not check ^(offline?^). Continuing with %CUR%.
+) else if "%REMOTE%"=="%LOCAL%" (
+  echo        Up to date.
+) else (
+  echo        New version found. Downloading and installing ^(about 20 seconds^)...
+  call :update_install
+  if errorlevel 1 (
+    echo        Update FAILED. Continuing with %CUR%. Details: %HOMEDIR%\update.log
+  ) else (
+    for /f "delims=" %%V in ('"%ATTACK%" --version 2^>nul') do echo        Updated: %CUR% to %%V
+  )
+)
+echo  [3/3] Checking adb...
+if exist "%USERPROFILE%\.attack-data\platform-tools\platform-tools\adb.exe" (
+  echo        adb found.
+) else (
+  echo        adb not installed yet. Choose 1 Doctor and it will offer to download it.
+)
+exit /b 0
+
+:remote_sha
+set "REMOTE="
+for /f "delims=" %%S in ('curl -fsSL --max-time 10 -H "Accept: application/vnd.github.sha" https://api.github.com/repos/Click2x/a.t.t.a.c.k/commits/main 2^>nul') do set "REMOTE=%%S"
+exit /b 0
+
+:update_install
+"%VENV%\Scripts\python.exe" -m pip install -q --force-reinstall "%ZIP%" >> "%HOMEDIR%\update.log" 2>&1
+if errorlevel 1 exit /b 1
+if defined REMOTE > "%HOMEDIR%\installed.sha" echo %REMOTE%
 exit /b 0
 
 :update
 echo Updating A.T.T.A.C.K. ...
+call :remote_sha
 "%VENV%\Scripts\python.exe" -m pip install -q --force-reinstall "%ZIP%"
 if errorlevel 1 (
   echo.
-  echo UPDATE FAILED. Check your internet connection and try again. Details: %HOMEDIR%\update.log
+  echo UPDATE FAILED. Check your internet connection and try again.
   exit /b 1
 )
+if defined REMOTE > "%HOMEDIR%\installed.sha" echo %REMOTE%
 for /f "delims=" %%V in ('"%ATTACK%" --version 2^>nul') do echo Now running version %%V
 exit /b 0
 
 :bootstrap
+echo  [1/4] Looking for Python 3.11+...
 set "PY="
 call :findpy
 if not defined PY (
-  echo Python 3.11+ not found. Installing with winget...
+  echo        Not found. Installing Python with winget...
   winget install --id Python.Python.3.12 -e --source winget --accept-package-agreements --accept-source-agreements
   if exist "%LOCALAPPDATA%\Programs\Python\Python312\python.exe" set PY="%LOCALAPPDATA%\Programs\Python\Python312\python.exe"
   if not defined PY call :findpy
@@ -160,10 +203,15 @@ if not defined PY (
   echo Could not find or install Python 3.11+. Install it from https://www.python.org/downloads/ and run this again.
   exit /b 1
 )
+echo  [2/4] Creating private environment in %HOMEDIR% ...
 if not exist "%HOMEDIR%" mkdir "%HOMEDIR%"
 if not exist "%VENV%\Scripts\python.exe" %PY% -m venv "%VENV%"
+echo  [3/4] Downloading and installing A.T.T.A.C.K. ^(about a minute^)...
+call :remote_sha
 "%VENV%\Scripts\python.exe" -m pip install -q "%ZIP%"
 if not exist "%ATTACK%" exit /b 1
+if defined REMOTE > "%HOMEDIR%\installed.sha" echo %REMOTE%
+echo  [4/4] Installed. Fetching adb next...
 exit /b 0
 
 :findpy
