@@ -1,0 +1,85 @@
+# A.T.T.A.C.K. huntlist: packages we have opinions about.
+# verdict:  suspect = believed ad/dropper/malware     -> HIGH alert, exit code 2
+#           watch   = unknown, needs human review     -> MEDIUM alert
+#           junk    = unneeded (factory test, regional services); disabling is low-risk
+#           benign  = legitimate; suppressed from audit noise
+# confidence: high | medium | low  (how sure WE are, not how scary it looks)
+# Every entry must say what the evidence is. Do not add entries from guesswork without confidence: low.
+# Add yours to ~/.attack-data/huntlist.local.yaml (same format) or send a pull request.
+version: 1
+entries:
+  - package: com.incar.update
+    verdict: watch
+    confidence: low
+    summary: "Vendor firmware-over-the-air updater (path /product/app/IncarFota). No public documentation found."
+    evidence: "Hypothesis, not proof: privileged updaters on cheap devices are a known route for pushing apps/ads. Confirm with `hunt watch` and `dumpsys package com.incar.update`."
+    seen_on: ["C30 / Unisoc T606 tablet, build C30-PD-T606.ROW-SW-20260904"]
+    sources:
+      - https://sysapps.bayton.org/packages/com.incar.agingmode
+      - https://ar5iv.labs.arxiv.org/html/1905.02713
+  - package: com.incar.agingmode
+    verdict: junk
+    confidence: low
+    summary: "AgingMode: name and location suggest a factory burn-in/test tool. Purpose not documented."
+    seen_on: ["C30 / Unisoc T606 tablet", "Fezawio F11 (Android 15), per sysapps database"]
+    sources: [https://sysapps.bayton.org/packages/com.incar.agingmode]
+  - package: com.guanhong.guanhongpcb
+    verdict: junk
+    confidence: low
+    summary: "Path /system/app/IncarPcbTest suggests a factory PCB test app. No public information found."
+    seen_on: ["C30 / Unisoc T606 tablet"]
+    sources: []
+  - package: com.example.lenovo.dramtest
+    verdict: junk
+    confidence: low
+    summary: "DRAM test app with a placeholder 'com.example' namespace: unfinished factory/test build left in the image."
+    seen_on: ["C30 / Unisoc T606 tablet (/system/app/12_4_rayson_dramtest)"]
+    sources: []
+  - package: com.tencent.soter.soterserver
+    verdict: junk
+    confidence: medium
+    summary: "Tencent SOTER biometric service (WeChat fingerprint pay). Unneeded unless you use WeChat fingerprint payment."
+    sources:
+      - https://sysapps.bayton.org/packages/com.tencent.soter.soterserver
+  - package: org.ifaa.aidl.manager
+    verdict: junk
+    confidence: low
+    summary: "IFAA biometric bridge service (Chinese payment-app fingerprint standard). Unneeded outside those apps. Role per package name/APKMirror listings; not officially documented in sources found."
+    sources: [https://www.apkmirror.com/apk/xiaomi-inc/ifaaservice-3]
+  - package: com.google.android.gms.supervision
+    verdict: benign
+    confidence: high
+    summary: "Google Family Link supervision component. Requests device-admin; inert unless parental supervision is set up. Do not disable."
+    sources:
+      - https://sysapps.bayton.org/packages/com.google.android.gms.supervision
+      - https://support.google.com/families/answer/9116646
+  - package: com.google.android.googlequicksearchbox
+    verdict: benign
+    confidence: high
+    summary: "Google app / Assistant. Overlay permission is normal for it."
+    sources: []
+  - package: com.android.launcher3
+    verdict: benign
+    confidence: high
+    summary: "AOSP launcher; notification listener is used for icon badges."
+    sources: []
+  - package: com.google.android.contactkeys
+    verdict: benign
+    confidence: low
+    summary: "Google-prefixed package (Contact Keys). No search results found; verify signature if unsure."
+    sources: []
+  - package: com.google.mainline.telemetry
+    verdict: benign
+    confidence: low
+    summary: "Google Mainline (Play system update) module component. Not verified in sources found."
+    sources: []
+  - package: com.google.mainline.adservices
+    verdict: benign
+    confidence: low
+    summary: "Likely the Android AdServices (Privacy Sandbox) Mainline module: not an ad pop-up source. From general knowledge; not verified in sources found."
+    sources: []
+  - package: com.unisoc
+    verdict: benign
+    confidence: low
+    summary: "Unisoc framework resource package (/system_ext/framework). Chip vendor component."
+    sources: []

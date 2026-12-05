@@ -37,6 +37,7 @@ The installers clone to `~/.attack`, make a venv, and self-update with `git pull
 | `attack restore [PATH]` | Reinstalls missing apps (incl. split APKs) |
 | `attack debloat import / list / apply / undo` | Reversible `pm uninstall -k --user 0` or `pm disable-user`, undo journal, tiers, dry-run |
 | `attack wifi connect IP[:PORT]` / `wifi pair IP:PORT CODE` | Wireless adb for devices on your network |
+| `attack hunt check` / `hunt list` / `hunt add` / `hunt import` | Match installed packages against the [huntlist](docs/HUNTLIST.md); red alert + exit code 2 on suspects |
 | `attack hunt watch` / `hunt audit` | Live foreground-app watcher; overlay/admin/accessibility/listener/unknown-sources/no-icon/unlisted/recent-install audit with scoring |
 
 Every mutating command supports `--dry-run`, asks for confirmation (`--yes` to skip), and logs to `~/.attack-data/logs/`. Use `--serial` when more than one device is connected.

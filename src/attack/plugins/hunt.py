@@ -26,6 +26,7 @@ from attack.core.log import log
 from attack.core.net import https_get
 from attack.core.paths import safe_name, sub
 from attack.core.safety import console
+from attack.plugins import huntlist as hl
 
 app = typer.Typer(help="Hunt adware/droppers: live foreground watcher + permission/package audit.")
 
@@ -154,7 +155,8 @@ class Finding:
 
 
 def audit(adb: AdbClient, *, lists: dict | None = None, days: int = 14,
-          sightings: set[str] | None = None, now: datetime | None = None) -> list[Finding]:
+          sightings: set[str] | None = None, now: datetime | None = None,
+          huntlist: list | None = None) -> list[Finding]:
     now = now or datetime.now()
     lists = lists or {}
     sightings = sightings or set()
@@ -218,6 +220,12 @@ def audit(adb: AdbClient, *, lists: dict | None = None, days: int = 14,
         m = metas.get(p)
         if m:
             fi.where = f"{fi.where} {m.code_path}".strip()
+    for p, e in hl.match(allpk, huntlist or []):
+        if e.verdict == "benign":
+            res.pop(p, None)
+            continue
+        fi = f(p)
+        fi.add(f"huntlist:{e.verdict}({e.confidence})", hl.WEIGHT[e.verdict])
     return sorted((x for x in res.values() if x.score > 0), key=lambda x: -x.score)
 
 
@@ -238,6 +246,82 @@ def _dev(serial):
         console.print(f"[red]{e}[/]")
         raise typer.Exit(1)
     return adb.for_serial(d.serial)
+
+
+def notify(hits: list) -> int:
+    """Print huntlist matches loudly. Returns exit code: 2 if any 'suspect', else 0."""
+    from rich.panel import Panel
+    sus = [(p, e) for p, e in hits if e.verdict == "suspect"]
+    watch = [(p, e) for p, e in hits if e.verdict == "watch"]
+    junk = [(p, e) for p, e in hits if e.verdict == "junk"]
+    benign = [p for p, e in hits if e.verdict == "benign"]
+
+    def block(items):
+        lines = []
+        for p, e in items:
+            lines.append(f"[bold]{p}[/] ({e.confidence} confidence)\n  {e.summary}")
+            if e.evidence:
+                lines.append(f"  evidence: {e.evidence}")
+            for src in e.sources[:2]:
+                lines.append(f"  [dim]{src}[/]")
+        return "\n".join(lines)
+    if sus:
+        console.print(Panel(block(sus), title="HUNTLIST: SUSPECTED ADWARE/MALWARE FOUND",
+                            border_style="red"))
+        console.print("[red]Next:[/] back up, then `attack debloat apply -p <pkg> --mode disable "
+                      "--dry-run`. Reversible with `attack debloat undo`.")
+    if watch:
+        console.print(Panel(block(watch), title="HUNTLIST: needs review", border_style="yellow"))
+    if junk:
+        console.print(Panel(block(junk), title="HUNTLIST: unneeded/factory junk (low-risk to disable)",
+                            border_style="blue"))
+    if benign:
+        console.print(f"[dim]{len(benign)} known-benign packages hidden from the audit.[/]")
+    if not (sus or watch or junk):
+        console.print("[green]No huntlist matches.[/]")
+    return 2 if sus else 0
+
+
+@app.command("check")
+def check(serial: str = typer.Option(None, "--serial", "-s")):
+    """Fast check: installed packages vs the huntlist (no deep audit). Exit 2 if suspects found."""
+    adb = _dev(serial)
+    hits = hl.match(parse_pkg_list(adb.shell("pm list packages").out), hl.load())
+    code = notify(hits)
+    if code:
+        raise typer.Exit(code)
+
+
+@app.command("list")
+def list_cmd(verdict: str = typer.Option(None, help="suspect|watch|junk|benign")):
+    """Show the huntlist (bundled + local)."""
+    tb = Table("verdict", "conf", "package", "origin", "summary")
+    tb.columns[2].overflow = "fold"
+    for e in hl.load():
+        if verdict and e.verdict != verdict:
+            continue
+        tb.add_row(e.verdict, e.confidence, e.package, e.origin, e.summary[:80])
+    console.print(tb)
+
+
+@app.command("add")
+def add_cmd(package: str, verdict: str = typer.Option("watch"),
+            confidence: str = typer.Option("low"), note: str = typer.Option("", "--note"),
+            source: list[str] = typer.Option([], "--source")):
+    """Add/update an entry in your LOCAL huntlist (to share, copy it into the repo via PR)."""
+    try:
+        p = hl.add_local(package, verdict, confidence, note, source)
+    except ValueError as e:
+        raise typer.BadParameter(str(e))
+    console.print(f"Saved to {p}")
+
+
+@app.command("import")
+def import_cmd(file: Path, source: str = typer.Option(..., help="Where the list came from (URL/report)"),
+               verdict: str = typer.Option("suspect")):
+    """Import package names (one per line / first CSV column) from a report into your local list."""
+    n = hl.import_names(file.read_text(encoding="utf-8"), source, verdict)
+    console.print(f"Imported {n} package names as '{verdict}' (confidence low).")
 
 
 @app.command("watch")
@@ -285,12 +369,17 @@ def audit_cmd(serial: str = typer.Option(None, "--serial", "-s"),
     from attack.plugins.debloat import load_lists
     adb = _dev(serial)
     seen = set(load_sightings(adb.serial))
-    findings = [x for x in audit(adb, lists=load_lists(), days=days, sightings=seen)
-                if x.score >= min_score]
+    entries = hl.load()
+    findings = [x for x in audit(adb, lists=load_lists(), days=days, sightings=seen,
+                                 huntlist=entries) if x.score >= min_score]
+    hits = hl.match(parse_pkg_list(adb.shell("pm list packages").out), entries)
     tb = Table("level", "score", "package", "where", "signals")
+    tb.columns[2].overflow = "fold"
+    tb.columns[3].overflow = "fold"
     for x in findings:
         tb.add_row(x.level, f"{x.score:.1f}", x.package, x.where, ", ".join(x.signals))
     console.print(tb)
+    code = notify(hits)
     console.print("[dim]Heuristic: review each. Disable first (`attack debloat apply -p PKG "
                   "--mode disable`), it is reversible.[/]")
     if vt:
@@ -311,3 +400,5 @@ def audit_cmd(serial: str = typer.Option(None, "--serial", "-s"),
                     time.sleep(16)  # 4 req/min
     if json_out:
         json_out.write_text(json.dumps([x.__dict__ | {"level": x.level} for x in findings], indent=2))
+    if code:
+        raise typer.Exit(code)

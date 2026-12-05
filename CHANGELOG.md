@@ -1,6 +1,8 @@
 # Changelog
 
 ## [0.1.0a1] - 2026-12-05 (alpha)
+### Added (huntlist)
+- Bundled `huntlist.yaml` with verdicts (suspect/watch/junk/benign), `hunt check/list/add/import`, loud alerts in `hunt audit`, benign suppression, local override list. See docs/HUNTLIST.md.
 ### Fixed
 - SSL `CERTIFICATE_VERIFY_FAILED` on some Windows PCs: downloads now fall back to the OS trust store and certifi (verification is never disabled), failures print plain-language causes, and `doctor --install-from <zip>` installs a browser-downloaded platform-tools.
 ### Added
