@@ -1,0 +1,313 @@
+"""`attack hunt`: find what is showing ads and audit for adware/dropper traits.
+
+Heuristic, read-only. Output is evidence for a human to review, not a verdict.
+Adb command output formats vary by Android/OEM version; parsers are tolerant and unverified on
+real hardware until validated (see docs/DEVICE_NOTES).
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import time
+import urllib.request
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from pathlib import Path
+
+import typer
+from rich.table import Table
+
+from attack.adb.client import AdbClient
+from attack.adb.devices import pick_device
+from attack.bootstrap import platform_tools as pt
+from attack.core.log import log
+from attack.core.paths import safe_name, sub
+from attack.core.safety import console
+
+app = typer.Typer(help="Hunt adware/droppers: live foreground watcher + permission/package audit.")
+
+FOCUS_RE = re.compile(r"mCurrentFocus=Window\{[0-9a-f]+ u\d+ ([\w.]+)/([\w.$]+)")
+FOCUS_RE2 = re.compile(r"(?:mFocusedApp|topResumedActivity|mResumedActivity).*? ([\w.]+)/([\w.$]+)")
+FOCUS_BARE = re.compile(r"mCurrentFocus=Window\{[0-9a-f]+ u\d+ ([\w.]+)\}")
+
+BENIGN_PREFIXES = ("com.android.", "android", "com.google.android.", "com.sprd.", "com.unisoc.",
+                   "com.spreadtrum.", "com.qualcomm.", "com.mediatek.", "com.samsung.",
+                   "com.sec.", "com.mi.", "com.xiaomi.", "com.huawei.", "com.oppo.", "com.coloros.")
+LAUNCHER_HINTS = ("launcher", "systemui")
+DROPPER_PERMS = {"android.permission.INSTALL_PACKAGES": 3,
+                 "android.permission.REQUEST_INSTALL_PACKAGES": 3,
+                 "android.permission.SYSTEM_ALERT_WINDOW": 0,  # counted via appops
+                 "android.permission.RECEIVE_BOOT_COMPLETED": 0.5,
+                 "android.permission.REQUEST_DELETE_PACKAGES": 1}
+WEIGHTS = {"overlay": 3, "accessibility": 4, "device_admin": 4, "notification_listener": 2,
+           "unknown_sources": 2, "no_launcher": 1, "unlisted_system": 2, "recent_install": 1.5,
+           "sideloaded": 1, "foreground_sighting": 2}
+
+
+def parse_focus(dump: str) -> tuple[str, str] | None:
+    for rx in (FOCUS_RE, FOCUS_RE2):
+        m = rx.search(dump)
+        if m:
+            return m.group(1), m.group(2)
+    m = FOCUS_BARE.search(dump)
+    return (m.group(1), "") if m else None
+
+
+def current_focus(adb: AdbClient) -> tuple[str, str] | None:
+    r = adb.shell("dumpsys window windows | grep -E 'mCurrentFocus|mFocusedApp'")
+    f = parse_focus(r.out) if r.out.strip() else None
+    if f is None:
+        f = parse_focus(adb.shell("dumpsys window").out)
+    if f is None:
+        f = parse_focus(adb.shell("dumpsys activity activities").out)
+    return f
+
+
+def parse_pkg_list(out: str) -> set[str]:
+    return {line.split(":", 1)[1].strip() for line in out.splitlines() if ":" in line}
+
+
+def parse_appops(out: str) -> set[str]:
+    """`cmd appops query-op OP allow` -> package names (one per line)."""
+    if "No operations" in out or "Unknown" in out or "Error" in out:
+        return set()
+    return {line.strip().split()[0] for line in out.splitlines()
+            if re.fullmatch(r"[\w.]+", line.strip().split()[0] if line.strip() else "")}
+
+
+def parse_components(setting: str) -> set[str]:
+    s = setting.strip()
+    if not s or s == "null":
+        return set()
+    return {c.split("/")[0] for c in s.split(":") if "/" in c}
+
+
+def parse_device_admins(dump: str) -> set[str]:
+    out: set[str] = set()
+    m = re.search(r"Enabled Device Admins.*?(?=\n\S|\Z)", dump, re.S)
+    for pkg in re.findall(r"ComponentInfo\{([\w.]+)/", m.group(0) if m else ""):
+        out.add(pkg)
+    return out
+
+
+@dataclass
+class PkgMeta:
+    name: str
+    system: bool = False
+    installer: str | None = None
+    first_install: datetime | None = None
+    last_update: datetime | None = None
+    code_path: str = ""
+    perms: set[str] = field(default_factory=set)
+
+
+def _dt(s: str | None):
+    if not s:
+        return None
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M:%S.%f"):
+        try:
+            return datetime.strptime(s.strip(), fmt)
+        except ValueError:
+            pass
+    return None
+
+
+def parse_package_dump(dump: str) -> dict[str, PkgMeta]:
+    metas: dict[str, PkgMeta] = {}
+    blocks = re.split(r"\n\s*Package \[", "\n" + dump.split("Packages:", 1)[-1])
+    for b in blocks[1:]:
+        name = b.split("]", 1)[0]
+        m = PkgMeta(name)
+        m.installer = (re.search(r"installerPackageName=(\S+)", b) or [None, None])[1]
+        if m.installer == "null":
+            m.installer = None
+        m.first_install = _dt((re.search(r"firstInstallTime=([\d\- :.]+)", b) or [None, None])[1])
+        m.last_update = _dt((re.search(r"lastUpdateTime=([\d\- :.]+)", b) or [None, None])[1])
+        m.code_path = (re.search(r"codePath=(\S+)", b) or [None, ""])[1]
+        fl = re.search(r"\bflags=\[([^\]]*)\]", b)
+        m.system = bool(fl and "SYSTEM" in fl.group(1)) or m.code_path.startswith(
+            ("/system", "/product", "/vendor", "/system_ext", "/odm"))
+        req = re.search(r"requested permissions:\n((?:\s+[\w.]+(?::.*)?\n)+)", b)
+        if req:
+            m.perms = set(re.findall(r"^\s+([\w.]+)", req.group(1), re.M))
+        metas[name] = m
+    return metas
+
+
+@dataclass
+class Finding:
+    package: str
+    score: float = 0.0
+    signals: list[str] = field(default_factory=list)
+    where: str = ""
+
+    @property
+    def level(self) -> str:
+        return "HIGH" if self.score >= 7 else "MEDIUM" if self.score >= 4 else "LOW" if self.score >= 2 else "info"
+
+    def add(self, sig: str, w: float | None = None):
+        self.signals.append(sig)
+        self.score += WEIGHTS.get(sig, 0) if w is None else w
+
+
+def audit(adb: AdbClient, *, lists: dict | None = None, days: int = 14,
+          sightings: set[str] | None = None, now: datetime | None = None) -> list[Finding]:
+    now = now or datetime.now()
+    lists = lists or {}
+    sightings = sightings or set()
+    allpk = parse_pkg_list(adb.shell("pm list packages").out)
+    sysp = parse_pkg_list(adb.shell("pm list packages -s").out)
+    overlay = parse_appops(adb.shell("cmd appops query-op SYSTEM_ALERT_WINDOW allow").out)
+    unknown = parse_appops(adb.shell("cmd appops query-op REQUEST_INSTALL_PACKAGES allow").out)
+    acc = parse_components(adb.shell("settings get secure enabled_accessibility_services").out)
+    nls = parse_components(adb.shell("settings get secure enabled_notification_listeners").out)
+    admins = parse_device_admins(adb.shell("dumpsys device_policy").out)
+    launcher_out = adb.shell("cmd package query-activities --brief -a android.intent.action.MAIN "
+                             "-c android.intent.category.LAUNCHER").out
+    has_launcher = set(re.findall(r"^\s*([\w.]+)/", launcher_out, re.M))
+    metas = parse_package_dump(adb.shell("dumpsys package packages", timeout=120).out)
+
+    res: dict[str, Finding] = {}
+
+    def f(p: str) -> Finding:
+        if p not in res:
+            res[p] = Finding(p, where="system" if p in sysp else "user")
+        return res[p]
+
+    for p in overlay & allpk:
+        f(p).add("overlay")
+    for p in acc:
+        f(p).add("accessibility")
+    for p in admins:
+        f(p).add("device_admin")
+    for p in nls:
+        f(p).add("notification_listener")
+    for p in unknown & allpk:
+        f(p).add("unknown_sources")
+    for p in allpk:
+        is_sys = p in sysp
+        if has_launcher and p not in has_launcher and not is_sys and p in allpk:
+            f(p).add("no_launcher")
+        if is_sys:
+            listed = p in lists and lists[p]["tier"] != "unlisted"
+            if (lists and not listed and not p.startswith(BENIGN_PREFIXES)) or (
+                    not lists and not p.startswith(BENIGN_PREFIXES)):
+                f(p).add("unlisted_system")
+        m = metas.get(p)
+        if m:
+            if not is_sys and m.installer is None:
+                f(p).add("sideloaded")
+            cutoff = now - timedelta(days=days)
+            for ts, label in ((m.first_install, "installed"), (m.last_update, "updated")):
+                if ts and ts > cutoff and not (is_sys and label == "installed"):
+                    f(p).add("recent_install", None)
+                    f(p).signals[-1] = f"recent_install({label} {ts:%Y-%m-%d})"
+                    break
+            for perm, w in DROPPER_PERMS.items():
+                if perm in m.perms and w:
+                    f(p).add(f"perm:{perm.rsplit('.', 1)[-1]}", w)
+            if is_sys and m.last_update and m.first_install and m.last_update > m.first_install:
+                pass
+    for p in sightings & allpk:
+        if not any(h in p for h in LAUNCHER_HINTS):
+            f(p).add("foreground_sighting")
+    for p, fi in res.items():
+        m = metas.get(p)
+        if m:
+            fi.where = f"{fi.where} {m.code_path}".strip()
+    return sorted((x for x in res.values() if x.score > 0), key=lambda x: -x.score)
+
+
+def sightings_path(serial: str) -> Path:
+    return sub("hunt") / f"{safe_name(serial)}-sightings.json"
+
+
+def load_sightings(serial: str) -> dict[str, int]:
+    p = sightings_path(serial)
+    return json.loads(p.read_text()) if p.exists() else {}
+
+
+def _dev(serial):
+    adb = AdbClient(adb_path=pt.find_adb() or "adb")
+    try:
+        d = pick_device(adb, serial)
+    except ValueError as e:
+        console.print(f"[red]{e}[/]")
+        raise typer.Exit(1)
+    return adb.for_serial(d.serial)
+
+
+@app.command("watch")
+def watch(serial: str = typer.Option(None, "--serial", "-s"),
+          interval: float = typer.Option(1.0), duration: int = typer.Option(300, help="seconds")):
+    """Poll the foreground app. Show an ad, and the package that owns it appears here."""
+    adb = _dev(serial)
+    counts = load_sightings(adb.serial)
+    last = None
+    end = time.time() + duration
+    console.print(f"Watching {adb.serial} for {duration}s. Trigger the ad now. Ctrl+C to stop.")
+    try:
+        while time.time() < end:
+            f = current_focus(adb)
+            if f and f != last:
+                last = f
+                counts[f[0]] = counts.get(f[0], 0) + 1
+                path = adb.shell(f"pm path {f[0]}").out.strip().replace("package:", "")
+                console.print(f"{datetime.now():%H:%M:%S}  [bold]{f[0]}[/] {f[1]}  [dim]{path}[/]")
+                log.info("focus %s/%s %s", f[0], f[1], path)
+            time.sleep(interval)
+    except KeyboardInterrupt:
+        pass
+    sightings_path(adb.serial).write_text(json.dumps(counts, indent=2))
+    console.print(f"Saved sightings to {sightings_path(adb.serial)}")
+
+
+def vt_lookup(sha256: str, key: str) -> str:
+    req = urllib.request.Request(f"https://www.virustotal.com/api/v3/files/{sha256}",
+                                 headers={"x-apikey": key})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:  # noqa: S310
+            st = json.load(r)["data"]["attributes"]["last_analysis_stats"]
+        return f"{st.get('malicious', 0)} malicious / {st.get('suspicious', 0)} suspicious"
+    except urllib.error.HTTPError as e:
+        return "not found" if e.code == 404 else f"error {e.code}"
+
+
+@app.command("audit")
+def audit_cmd(serial: str = typer.Option(None, "--serial", "-s"),
+              days: int = typer.Option(14, help="flag installs/updates newer than this"),
+              json_out: Path = typer.Option(None, "--json", help="write findings to file"),
+              vt: bool = typer.Option(False, "--vt", help="hash lookup on VirusTotal (needs VT_API_KEY)"),
+              min_score: float = typer.Option(2.0)):
+    """Audit overlay/admin/accessibility/listener/unknown-sources/no-icon/unlisted/recent packages."""
+    from attack.plugins.debloat import load_lists
+    adb = _dev(serial)
+    seen = set(load_sightings(adb.serial))
+    findings = [x for x in audit(adb, lists=load_lists(), days=days, sightings=seen)
+                if x.score >= min_score]
+    tb = Table("level", "score", "package", "where", "signals")
+    for x in findings:
+        tb.add_row(x.level, f"{x.score:.1f}", x.package, x.where, ", ".join(x.signals))
+    console.print(tb)
+    console.print("[dim]Heuristic: review each. Disable first (`attack debloat apply -p PKG "
+                  "--mode disable`), it is reversible.[/]")
+    if vt:
+        key = os.environ.get("VT_API_KEY")
+        if not key:
+            console.print("[red]Set VT_API_KEY. Note: the public API forbids commercial use "
+                          "(4 req/min, 500/day).[/]")
+        else:
+            for x in [y for y in findings if y.level in ("HIGH", "MEDIUM")][:10]:
+                path = adb.shell(f"pm path {x.package}").out.split(":", 1)[-1].strip().splitlines()
+                if not path:
+                    continue
+                tmp = sub("hunt") / f"{safe_name(x.package)}.apk"
+                if adb.pull(path[0], str(tmp)).ok:
+                    h = hashlib.sha256(tmp.read_bytes()).hexdigest()
+                    tmp.unlink(missing_ok=True)
+                    console.print(f"{x.package} {h[:16]}... VT: {vt_lookup(h, key)}")
+                    time.sleep(16)  # 4 req/min
+    if json_out:
+        json_out.write_text(json.dumps([x.__dict__ | {"level": x.level} for x in findings], indent=2))
