@@ -10,13 +10,32 @@ version: 1
 entries:
   - package: com.incar.update
     verdict: watch
-    confidence: low
-    summary: "Vendor firmware-over-the-air updater (path /product/app/IncarFota). No public documentation found."
-    evidence: "Hypothesis, not proof: privileged updaters on cheap devices are a known route for pushing apps/ads. Confirm with `hunt watch` and `dumpsys package com.incar.update`."
+    confidence: medium
+    summary: "Likely a rebranded Adups FOTA client (path /product/app/IncarFota). Identity: described that way by a third-party module for another tablet (Pritom Max 10) that says it contacts adups servers and can install software silently. Not confirmed on the C30; no proof it shows ads."
+    evidence: "Adups updaters have a bad history: the 2016 com.adups.fota backdoor, and the 2017 'UpgradeSys' component (detected as PUP.Riskware.Autoins.Fota) that can auto-install other apps incl. HiddenAds trojans. Those are different package names. Persistent system app: plain disable may not stop it on older Android (one guide also uses `pm hide`). Disabling stops OTA updates."
     seen_on: ["C30 / Unisoc T606 tablet, build C30-PD-T606.ROW-SW-20260904"]
     sources:
-      - https://sysapps.bayton.org/packages/com.incar.agingmode
-      - https://ar5iv.labs.arxiv.org/html/1905.02713
+      - https://github.com/thewickedlabs/Pritom-Max-10-M10_R01-AdDowns
+      - https://blog.malwarebytes.com/cybercrime/2016/11/mobile-menace-monday-adups-old-and-new/
+      - https://www.malwarebytes.com/blog/news/2017/12/mobile-menace-monday-upping-the-ante-on-adups-fwupgradeprovider
+      - https://github.com/wesbos/photo-frame-dashboard/blob/main/docs/arzopa-p156w.md
+  - package: com.adups.fota
+    verdict: watch
+    confidence: medium
+    summary: "Adups FOTA updater. Old versions contained a backdoor (Malwarebytes: Android/Backdoor.Agent); Malwarebytes says that code is not in newer versions."
+    sources:
+      - https://blog.malwarebytes.com/cybercrime/2016/11/mobile-menace-monday-adups-old-and-new/
+      - https://forum.xda-developers.com/elephone-s8/how-to/beware-com-adups-fota-myapplication-t3741622
+  - package: com.adups.fota.sysoper
+    verdict: suspect
+    confidence: medium
+    summary: "Adups 'UpgradeSys' component. Malwarebytes detects it as Android/PUP.Riskware.Autoins.Fota: can silently install other apps."
+    sources: [https://www.malwarebytes.com/blog/news/2017/12/mobile-menace-monday-upping-the-ante-on-adups-fwupgradeprovider]
+  - package: com.fw.upgrade.sysoper
+    verdict: suspect
+    confidence: medium
+    summary: "Adups 'UpgradeSys' / FWUpgradeProvider component (PUP.Riskware.Autoins.Fota): can silently install other apps."
+    sources: [https://www.malwarebytes.com/blog/news/2017/12/mobile-menace-monday-upping-the-ante-on-adups-fwupgradeprovider]
   - package: com.incar.agingmode
     verdict: junk
     confidence: low
@@ -26,9 +45,9 @@ entries:
   - package: com.guanhong.guanhongpcb
     verdict: junk
     confidence: low
-    summary: "Path /system/app/IncarPcbTest suggests a factory PCB test app. No public information found."
+    summary: "Path /system/app/IncarPcbTest suggests a factory PCB test app. No public information found for this package (searched 2x). Similar hidden factory-test apps exist (e.g. com.huaqin.factory) with many permissions but no ad behaviour documented. Check its real permissions with `dumpsys package` before judging."
     seen_on: ["C30 / Unisoc T606 tablet"]
-    sources: []
+    sources: [https://muntashirakon.github.io/android-debloat-list/bloatware/com.huaqin.factory.html]
   - package: com.example.lenovo.dramtest
     verdict: junk
     confidence: low
