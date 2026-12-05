@@ -33,6 +33,7 @@ The installers clone to `~/.attack`, make a venv, and self-update with `git pull
 |---|---|
 | `attack doctor [--install]` | Finds adb, inspects the USB bus (Windows/Linux) to tell charge-only cable from missing driver from USB-debugging-off, and explains unauthorized / offline / multi-device ([details](docs/TROUBLESHOOTING.md)). `--install` downloads Google platform-tools with checksum verification |
 | `attack scan` | Fingerprints device (model, SoC, Android, build, patch, bootloader, root, storage, packages) into a JSON profile |
+| `attack menu` / `attack scrcpy` | Interactive menu (also opens on bare `attack` in a terminal); scrcpy launcher |
 | `attack backup [--media] [--personal] [--app-data] [--system]` | Versioned backup; manifest lists everything skipped and why |
 | `attack restore [PATH]` | Reinstalls missing apps (incl. split APKs) |
 | `attack debloat import / list / apply / undo` | Reversible `pm uninstall -k --user 0` or `pm disable-user`, undo journal, tiers, dry-run |
@@ -50,7 +51,7 @@ Typical adware session: `doctor` -> `scan` -> `backup` -> `hunt watch` (trigger 
 - Android 12+ blocks most app-data backup without root; the manifest says what was skipped.
 - Disabling/removing for user 0 does not delete the system APK; a factory reset brings it back.
 - The `hunt` parsers are tested against fixtures, not yet validated on real hardware. See [docs/DEVICE_NOTES](docs/DEVICE_NOTES).
-- Not yet built: Python interactive menu, TUI (see [docs/ROADMAP.md](docs/ROADMAP.md)).
+- Not yet built: TUI (see [docs/ROADMAP.md](docs/ROADMAP.md)).
 
 Research and competitor survey: [docs/COMPETITIVE_ANALYSIS.md](docs/COMPETITIVE_ANALYSIS.md).
 

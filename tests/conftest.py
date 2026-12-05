@@ -22,6 +22,25 @@ class FakeRunner:
                 return res
         return Result(0, "", "")
 
+    def on_file(self, needle: str, data: bytes, code: int = 0, err: str = ""):
+        self.file_rules = getattr(self, "file_rules", [])
+        self.file_rules.append((needle, data, Result(code, "", err)))
+        return self
+
+    def run_to_file(self, argv, path, timeout=None):
+        self.calls.append(argv)
+        line = " ".join(argv)
+        for needle, data, res in getattr(self, "file_rules", []):
+            if needle in line:
+                open(path, "wb").write(data)
+                return res
+        open(path, "wb").write(b"")
+        return Result(0, "", "")
+
+    def run_with_stdin_file(self, argv, path, timeout=None):
+        self.calls.append(argv)
+        return Result(0, "", "")
+
     def called(self, needle: str) -> bool:
         return any(needle in " ".join(c) for c in self.calls)
 

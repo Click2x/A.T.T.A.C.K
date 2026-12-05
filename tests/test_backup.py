@@ -58,3 +58,35 @@ def test_personal_provider_denied_is_reported(adb, fake, tmp_path):
     m = json.loads((root / "manifest.json").read_text())
     assert any(s["item"] == "sms" for s in m["skipped"])
     assert any(s["item"] == "contacts" and s["rows"] == 2 for s in m["done"])
+
+
+def test_app_data_run_as_for_debuggable_and_root_detection(adb, fake, tmp_path):
+    fake.on("pm list packages -3", "package:com.dbg\npackage:com.rel\n")
+    fake.on("dumpsys package com.dbg", DUMP_NEW.replace("HAS_CODE", "DEBUGGABLE HAS_CODE"))
+    fake.on("dumpsys package com.rel", DUMP_NEW)
+    fake.on("pm path", "package:/data/app/x/base.apk\n")
+    fake.on_file("run-as com.dbg tar -cf - .", b"T" * 2048)
+    root = b.create_backup(adb, tmp_path, app_data=True)
+    m = json.loads((root / "manifest.json").read_text())
+    assert (root / "appdata" / "com.dbg.tar").stat().st_size == 2048
+    assert any(x["item"] == "app_data:com.dbg" and x["method"] == "run-as" for x in m["done"])
+    assert any(x["item"] == "app_data:root" for x in m["skipped"])           # not rooted
+    assert not (root / "appdata" / "com.rel.tar").exists()                 # release app untouched
+
+
+def test_root_method_backs_up_release_apps(adb, fake, tmp_path):
+    fake.on("shell id", "uid=0(root) gid=0(root)\n")
+    fake.on("pm list packages -3", "package:com.rel\n")
+    fake.on("dumpsys package com.rel", DUMP_NEW)
+    fake.on("pm path", "package:/data/app/x/base.apk\n")
+    fake.on_file("tar -cf - -C /data/data com.rel", b"R" * 4096)
+    root = b.create_backup(adb, tmp_path, app_data=True)
+    m = json.loads((root / "manifest.json").read_text())
+    assert any(x["item"] == "app_data:com.rel" and x["method"] == "adb_root" for x in m["done"])
+
+
+def test_run_as_failure_is_reported_not_silent(adb, fake, tmp_path):
+    fake.on_file("run-as com.dbg", b"", code=1, err="run-as: package not debuggable: com.dbg")
+    ok, why = b.backup_app_data_tar(adb, "com.dbg", tmp_path / "x.tar", "run-as")
+    assert not ok and "not debuggable" in why and not (tmp_path / "x.tar").exists()
+    assert b.backup_app_data_tar(adb, "com.dbg", tmp_path / "y.tar", "bogus")[0] is False

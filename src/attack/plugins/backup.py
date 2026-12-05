@@ -57,6 +57,32 @@ def app_data_eligible(info: dict) -> tuple[bool, str]:
     return True, ""
 
 
+def detect_root(adb: AdbClient) -> str | None:
+    """'adb_root' if adbd already runs as root, 'su' if a working su exists, else None."""
+    if "uid=0" in adb.shell("id").out:
+        return "adb_root"
+    if "uid=0" in adb.shell("su -c id", timeout=15).out:
+        return "su"
+    return None
+
+
+def backup_app_data_tar(adb: AdbClient, pkg: str, dest: Path, method: str) -> tuple[bool, str]:
+    """Stream an app's data dir as a tar. method: run-as (debuggable apps) | adb_root | su."""
+    cmds = {"run-as": f"run-as {pkg} tar -cf - .",
+            "adb_root": f"tar -cf - -C /data/data {pkg}",
+            "su": f"su -c 'tar -cf - -C /data/data {pkg}'"}
+    if method not in cmds:
+        return False, f"unknown method {method}"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    r = adb.exec_out_to_file(cmds[method], str(dest))
+    bad = any(x in r.err for x in ("run-as:", "Permission denied", "unknown package", "not debuggable"))
+    size = dest.stat().st_size if dest.exists() else 0
+    if bad or size < 512:
+        dest.unlink(missing_ok=True)
+        return False, (r.err.strip()[:160] or f"no data captured ({size} bytes)")
+    return True, ""
+
+
 def create_backup(adb: AdbClient, out_root: Path, *, include_system: bool = False,
                   media: bool = False, personal: bool = False, app_data: bool = False,
                   say=lambda s: None) -> Path:
@@ -139,13 +165,23 @@ def create_backup(adb: AdbClient, out_root: Path, *, include_system: bool = Fals
                 {"item": "app_data", "reason": "adb backup produced no data (denied or unsupported)"})
         else:
             skipped.append({"item": "app_data", "reason": "no app is eligible for adb backup"})
-        skipped.append({"item": "app_data:run-as/root",
-                        "reason": "not implemented yet (planned): debuggable apps via run-as, root"})
+        rooted = detect_root(adb)
+        targets = [(p, "run-as") for p in pkgs if pkg_meta[p].get("debuggable")]
+        if rooted:
+            targets += [(p, rooted) for p in pkgs if not pkg_meta[p].get("debuggable")]
+        for p, meth in targets:
+            ok, why = backup_app_data_tar(adb, p, root / "appdata" / f"{p}.tar", meth)
+            if ok:
+                done.append({"item": f"app_data:{p}", "method": meth})
+            else:
+                skipped.append({"item": f"app_data:{p}", "reason": f"{meth}: {why}"})
+        if not rooted:
+            skipped.append({"item": "app_data:root", "reason": "device is not rooted"})
     else:
         skipped.append({"item": "app_data", "reason": "not requested (--app-data)"})
 
     manifest = {
-        "attack_version": "0.1.0a7", "serial": serial, "created": ts,
+        "attack_version": "0.1.0a8", "serial": serial, "created": ts,
         "options": {"system": include_system, "media": media, "personal": personal,
                     "app_data": app_data},
         "done": done, "skipped": skipped,
@@ -195,6 +231,11 @@ def backup(serial: str = typer.Option(None, "--serial", "-s"),
                   f"(see manifest.json)")
 
 
+def _installed_now(adb: AdbClient) -> set[str]:
+    return {line.split(":", 1)[1].strip() for line in adb.shell("pm list packages").out.splitlines()
+            if ":" in line}
+
+
 @restore_app.callback(invoke_without_command=True)
 def restore(path: Path = typer.Argument(None, help="Backup dir (default: latest for the device)"),
             serial: str = typer.Option(None, "--serial", "-s"),
@@ -241,3 +282,16 @@ def restore(path: Path = typer.Argument(None, help="Backup dir (default: latest 
                       + ("" if r.ok else f" {r.err.strip() or r.out.strip()}"))
     if ab.exists():
         adb.adb("restore", str(ab), timeout=900)
+    mf = json.loads((src / "manifest.json").read_text())
+    for item in mf.get("done", []):
+        if item.get("method") == "run-as":
+            pkg = item["item"].split(":", 1)[1]
+            tar = src / "appdata" / f"{pkg}.tar"
+            if tar.exists() and pkg in _installed_now(adb):
+                adb.shell(f"am force-stop {pkg}")
+                r = adb.shell_stdin_file(f"run-as {pkg} tar -xf -", str(tar))
+                console.print(f"{'[green]ok[/]' if r.ok else '[red]fail[/]'} app data {pkg} (run-as)"
+                              + ("" if r.ok else f" {r.err.strip()[:100]}"))
+    if any(i.get("method") in ("adb_root", "su") for i in mf.get("done", [])):
+        console.print("[yellow]Root-method app data tars are kept in appdata/ but NOT auto-restored "
+                      "(file ownership/SELinux need care). Restore them manually.[/]")
