@@ -1,0 +1,12 @@
+# Roadmap
+- [x] M0 scaffold, docs, CI
+- [x] M1 doctor + scan
+- [x] M2 backup / restore (APKs, packages, settings, media, personal data opt-in; app data best-effort)
+- [x] M3 debloat (journal, undo, tiers, UAD-ng import, dry-run)
+- [x] M4 hunt (watch + audit)
+- [ ] M2b app data via run-as (debuggable) and root
+- [ ] M5 deploy (YAML manifest, XAPK/APKS, parallel, kiosk config, verification)
+- [ ] M6 report/fleet (CSV/HTML/JSON, golden-profile diff)
+- [ ] M7 interactive menu, TUI, wireless pairing helper, scrcpy helper
+- [ ] Reddit/XDA research pass (see COMPETITIVE_ANALYSIS.md)
+- [ ] Validate hunt/doctor on the T606 tablet
