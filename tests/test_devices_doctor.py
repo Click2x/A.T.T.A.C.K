@@ -45,3 +45,13 @@ def test_pick_device_multi_refuses(fake):
     except ValueError as e:
         assert "--serial" in str(e)
     assert pick_device(AdbClient(fake), "B").serial == "B"
+
+
+def test_connect_normalise_and_failure(fake):
+    from typer.testing import CliRunner
+
+    from attack.cli import app
+    from attack.plugins.connect import normalise
+    assert normalise("10.0.0.5") == "10.0.0.5:5555" and normalise("10.0.0.5:37000") == "10.0.0.5:37000"
+    r = CliRunner().invoke(app, ["wifi", "connect", "203.0.113.9"])  # no adb on CI -> fails cleanly
+    assert r.exit_code == 1

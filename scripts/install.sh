@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # A.T.T.A.C.K. bootstrap for Linux/macOS. Re-run any time: it self-updates via git pull.
 set -euo pipefail
-REPO="${ATTACK_REPO:-https://github.com/CHANGE-ME/attack.git}"
+REPO="${ATTACK_REPO:-https://github.com/Click2x/a.t.t.a.c.k.git}"
 DEST="${ATTACK_HOME:-$HOME/.attack}"
 
 command -v git >/dev/null || { echo "git is required (install it, then re-run)"; exit 1; }

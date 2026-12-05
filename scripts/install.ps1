@@ -1,6 +1,6 @@
 # A.T.T.A.C.K. bootstrap for Windows PowerShell 5.1+. Re-run any time: it self-updates via git pull.
 $ErrorActionPreference = 'Stop'
-$Repo = if ($env:ATTACK_REPO) { $env:ATTACK_REPO } else { 'https://github.com/CHANGE-ME/attack.git' }
+$Repo = if ($env:ATTACK_REPO) { $env:ATTACK_REPO } else { 'https://github.com/Click2x/a.t.t.a.c.k.git' }
 $Dest = if ($env:ATTACK_HOME) { $env:ATTACK_HOME } else { Join-Path $env:USERPROFILE '.attack' }
 
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
