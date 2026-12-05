@@ -17,26 +17,6 @@ if not exist "%ATTACK%" (
   pause
 ) else (
   call :update_quiet
-call :update >nul 2>&1
-exit /b 0
-
-:update
-echo Updating...
-if exist "%HOMEDIR%\.git" (
-  where git >nul 2>&1 && git -C "%HOMEDIR%" pull --ff-only
-) else (
-  call :fetch_zip
-)
-"%VENV%\Scripts\pip.exe" install -q -e "%HOMEDIR%"
-exit /b 0
-
-:bootstrap || goto :fail
-  echo Downloading Google platform-tools ^(checksum verified^)...
-  "%ATTACK%" doctor --install
-  echo.
-  pause
-) else (
-  call :update_quiet
 )
 goto :menu
 
@@ -145,13 +125,16 @@ cmd /k
 goto :menu
 
 :update_quiet
-where git >nul 2>&1 && if exist "%HOMEDIR%\.git" git -C "%HOMEDIR%" pull --ff-only >nul 2>&1
-"%VENV%\Scripts\pip.exe" install -q -e "%HOMEDIR%" >nul 2>&1
+call :update >nul 2>&1
 exit /b 0
 
 :update
 echo Updating...
-where git >nul 2>&1 && if exist "%HOMEDIR%\.git" ( git -C "%HOMEDIR%" pull --ff-only ) else call :fetch_zip
+if exist "%HOMEDIR%\.git" (
+  where git >nul 2>&1 && git -C "%HOMEDIR%" pull --ff-only
+) else (
+  call :fetch_zip
+)
 "%VENV%\Scripts\pip.exe" install -q -e "%HOMEDIR%"
 exit /b 0
 
