@@ -9,10 +9,10 @@
 version: 1
 entries:
   - package: com.incar.update
-    verdict: watch
+    verdict: suspect
     confidence: medium
-    summary: "Likely a rebranded Adups FOTA client (path /product/app/IncarFota). Identity: described that way by a third-party module for another tablet (Pritom Max 10) that says it contacts adups servers and can install software silently. Not confirmed on the C30; no proof it shows ads."
-    evidence: "Adups updaters have a bad history: the 2016 com.adups.fota backdoor, and the 2017 'UpgradeSys' component (detected as PUP.Riskware.Autoins.Fota) that can auto-install other apps incl. HiddenAds trojans. Those are different package names. Persistent system app: plain disable may not stop it on older Android (one guide also uses `pm hide`). Disabling stops OTA updates."
+    summary: "Probable source of pre-installed ads on the C30. Likely a rebranded Adups FOTA client (path /product/app/IncarFota). Ads stopped after the owner disabled it (one device, observed over days; not isolated by re-enabling). No ad was ever captured with `hunt watch`, so the link is circumstantial."
+    evidence: "Observed on C30 (2026-12-05): package disabled with pm disable-user; no ads seen since. Identity: described as an Adups-style updater by a third-party module for another tablet (Pritom Max 10) that says it contacts adups servers and can install software silently. Adups updaters have a bad history: the 2016 com.adups.fota backdoor, and the 2017 'UpgradeSys' component (detected as PUP.Riskware.Autoins.Fota) that can auto-install other apps incl. HiddenAds trojans. Those are different package names. Disabling stops OTA updates; check that no payload apps were left installed (`hunt audit`)."
     seen_on: ["C30 / Unisoc T606 tablet, build C30-PD-T606.ROW-SW-20260904"]
     sources:
       - https://github.com/thewickedlabs/Pritom-Max-10-M10_R01-AdDowns

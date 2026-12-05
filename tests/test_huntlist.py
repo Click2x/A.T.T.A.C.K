@@ -9,7 +9,7 @@ from attack.plugins import huntlist as hl
 def test_bundled_list_valid_and_has_c30_findings():
     e = hl.load(include_local=False)
     names = {x.package: x for x in e}
-    assert names["com.incar.update"].verdict == "watch"
+    assert names["com.incar.update"].verdict == "suspect"
     assert names["com.google.android.gms.supervision"].verdict == "benign"
     assert all(x.verdict in hl.VERDICTS for x in e)
     # honesty rule: anything not sourced must not claim high confidence unless it is well known
@@ -53,6 +53,7 @@ def test_audit_applies_huntlist(adb, fake):
     res = h.audit(adb, now=datetime(2026, 12, 5), huntlist=entries)
     pk = [r.package for r in res]
     assert "com.google.android.gms.supervision" not in pk          # benign suppressed
-    assert res[0].package == "com.bad.sdk" and res[0].level == "HIGH"
+    bad = next(r for r in res if r.package == "com.bad.sdk")
+    assert bad.level == "HIGH"
     inc = next(r for r in res if r.package == "com.incar.update")
-    assert any(s.startswith("huntlist:watch") for s in inc.signals)
+    assert any(s.startswith("huntlist:suspect") for s in inc.signals)
