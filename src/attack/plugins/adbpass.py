@@ -8,13 +8,11 @@ import typer
 from attack.bootstrap import platform_tools as pt
 from attack.core.safety import console
 
-app = typer.Typer(help="Run adb directly: attack adb shell pm list packages -d")
+SETTINGS = {"allow_extra_args": True, "ignore_unknown_options": True, "help_option_names": []}
 
 
-@app.callback(invoke_without_command=True,
-              context_settings={"allow_extra_args": True, "ignore_unknown_options": True,
-                                "help_option_names": []})
 def adb(ctx: typer.Context):
+    """Run adb directly: attack adb shell pm list packages -d"""
     path = pt.find_adb()
     if not path:
         console.print("[red]adb not installed.[/] Run `attack doctor` and accept the download.")

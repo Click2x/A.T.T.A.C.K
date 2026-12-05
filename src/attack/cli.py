@@ -16,7 +16,8 @@ app.add_typer(backup.app, name="backup")
 app.add_typer(backup.restore_app, name="restore")
 app.add_typer(debloat.app, name="debloat")
 app.add_typer(hunt.app, name="hunt")
-app.add_typer(adbpass.app, name="adb")
+app.command("adb", context_settings=adbpass.SETTINGS,
+            help="Run the installed adb directly: attack adb shell ...")(adbpass.adb)
 
 
 @app.callback()
