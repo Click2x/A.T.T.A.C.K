@@ -1,0 +1,81 @@
+"""`attack doctor`: find out why a device is not working, in plain language."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import typer
+from rich.table import Table
+
+from attack.adb.client import AdbClient
+from attack.adb.devices import EXPLAIN, list_devices
+from attack.bootstrap import platform_tools as pt
+from attack.core.safety import console
+
+app = typer.Typer(help="Diagnose adb, drivers, cables and device authorisation.")
+
+
+@dataclass
+class Finding:
+    level: str  # ok | warn | fail
+    title: str
+    fix: str = ""
+
+
+def diagnose(adb: AdbClient) -> list[Finding]:
+    out: list[Finding] = []
+    ver = adb.version()
+    if not ver:
+        out.append(Finding(
+            "fail", "adb not found",
+            "Run `attack doctor --install` to download Google platform-tools (checksum verified)."))
+        return out
+    out.append(Finding("ok", f"adb found: {ver}"))
+
+    devs = list_devices(adb)
+    if not devs:
+        out.append(Finding(
+            "fail", "No devices detected",
+            "1) Use a data cable (many are charge-only: if the device does not show a USB "
+            "'File transfer' prompt, swap the cable). 2) Enable Developer options (tap Build "
+            "number 7x) then USB debugging. 3) Set USB mode to File transfer. 4) Try another "
+            "port, avoid hubs. " + pt.windows_driver_hint()))
+        return out
+
+    usable = [d for d in devs if d.usable]
+    for d in devs:
+        if d.usable:
+            kind = "wireless" if d.wireless else "USB"
+            out.append(Finding("ok", f"{d.serial} ready ({kind}) {d.info.get('model', '')}".strip()))
+        else:
+            what, fix = EXPLAIN.get(d.state, (f"State '{d.state}'.", "Replug the device."))
+            out.append(Finding("fail", f"{d.serial}: {d.state} - {what}", fix))
+    if len(usable) > 1:
+        out.append(Finding(
+            "warn", f"{len(usable)} devices connected",
+            "Commands that change things need --serial <id> so the wrong device is never touched."))
+    return out
+
+
+def render(findings: list[Finding]) -> None:
+    t = Table(show_header=False, box=None)
+    icon = {"ok": "[green]OK[/]", "warn": "[yellow]!![/]", "fail": "[red]XX[/]"}
+    for f in findings:
+        t.add_row(icon[f.level], f.title)
+        if f.fix:
+            t.add_row("", f"[dim]fix: {f.fix}[/]")
+    console.print(t)
+
+
+@app.callback(invoke_without_command=True)
+def doctor(ctx: typer.Context,
+           install: bool = typer.Option(False, "--install", help="Download platform-tools")):
+    """Check adb, cable, drivers, authorisation, multi-device and wireless state."""
+    if install:
+        console.print("Downloading Google platform-tools and verifying checksum...")
+        path = pt.install()
+        console.print(f"Installed: {path}")
+    adb = AdbClient(adb_path=pt.find_adb() or "adb")
+    findings = diagnose(adb)
+    render(findings)
+    if any(f.level == "fail" for f in findings):
+        raise typer.Exit(1)
