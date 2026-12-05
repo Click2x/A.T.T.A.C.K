@@ -9,4 +9,4 @@
 - [ ] M6 report/fleet (CSV/HTML/JSON, golden-profile diff)
 - [ ] M7 interactive menu, TUI, wireless pairing helper, scrcpy helper
 - [ ] Reddit/XDA research pass (see COMPETITIVE_ANALYSIS.md)
-- [ ] Validate hunt/doctor on the T606 tablet
+- [ ] Validate hunt/doctor on real devices (T606 tablet, ecobee-related Android device)

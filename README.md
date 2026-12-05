@@ -1,4 +1,7 @@
-# A.T.T.A.C.K.
+<p align="center"><img src="docs/assets/banner.png" alt="A.T.T.A.C.K." width="100%"></p>
+
+> **ALPHA (0.1.0a1).** Built and unit-tested against a fake adb; not yet validated on real hardware. Back up before changing anything. Read-only commands first.
+
 **Android Total Toolkit: Audit, Clean, Kill/Keep.** Safe, reversible Android device management over adb, for devices you own or administer.
 
 No lock-screen/FRP bypass, no exploits. Read [DISCLAIMER.md](DISCLAIMER.md) and [SECURITY.md](SECURITY.md).
@@ -6,18 +9,18 @@ No lock-screen/FRP bypass, no exploits. Read [DISCLAIMER.md](DISCLAIMER.md) and 
 ## Quickstart
 Windows (PowerShell):
 ```powershell
-irm https://raw.githubusercontent.com/<you>/attack/main/scripts/install.ps1 | iex
+irm https://raw.githubusercontent.com/Click2x/a.t.t.a.c.k/main/scripts/install.ps1 | iex
 ```
 Linux/macOS:
 ```bash
-curl -fsSL https://raw.githubusercontent.com/<you>/attack/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Click2x/a.t.t.a.c.k/main/scripts/install.sh | bash
 ```
 No install:
 ```bash
-uvx --from git+https://github.com/<you>/attack attack doctor
-pipx install git+https://github.com/<you>/attack
+uvx --from git+https://github.com/Click2x/a.t.t.a.c.k attack doctor
+pipx install git+https://github.com/Click2x/a.t.t.a.c.k
 ```
-(Replace `<you>` once the repo is hosted.) The installers clone to `~/.attack`, make a venv, and self-update with `git pull` on each run.
+The installers clone to `~/.attack`, make a venv, and self-update with `git pull` on each run.
 
 ## Commands (v0.1 MVP)
 | Command | What it does |
@@ -27,6 +30,7 @@ pipx install git+https://github.com/<you>/attack
 | `attack backup [--media] [--personal] [--app-data] [--system]` | Versioned backup; manifest lists everything skipped and why |
 | `attack restore [PATH]` | Reinstalls missing apps (incl. split APKs) |
 | `attack debloat import / list / apply / undo` | Reversible `pm uninstall -k --user 0` or `pm disable-user`, undo journal, tiers, dry-run |
+| `attack wifi connect IP[:PORT]` / `wifi pair IP:PORT CODE` | Wireless adb for devices on your network |
 | `attack hunt watch` / `hunt audit` | Live foreground-app watcher; overlay/admin/accessibility/listener/unknown-sources/no-icon/unlisted/recent-install audit with scoring |
 
 Every mutating command supports `--dry-run`, asks for confirmation (`--yes` to skip), and logs to `~/.attack-data/logs/`. Use `--serial` when more than one device is connected.
