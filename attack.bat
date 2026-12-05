@@ -126,6 +126,7 @@ goto :menu
 
 :update_quiet
 where git >nul 2>&1 && if exist "%HOMEDIR%\.git" git -C "%HOMEDIR%" pull --ff-only >nul 2>&1
+"%VENV%\Scripts\pip.exe" install -q -e "%HOMEDIR%" >nul 2>&1
 exit /b 0
 
 :update

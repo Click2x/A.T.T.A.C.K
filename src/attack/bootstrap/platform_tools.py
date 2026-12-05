@@ -10,13 +10,13 @@ import hashlib
 import platform
 import shutil
 import sys
-import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
 from attack.core.log import log
+from attack.core.net import https_get
 from attack.core.paths import sub
 
 BASE = "https://dl.google.com/android/repository/"
@@ -91,8 +91,7 @@ def verify(path: Path, expected: str, algo: str) -> None:
 
 
 def _fetch(url: str, timeout: int = 120) -> bytes:
-    with urllib.request.urlopen(url, timeout=timeout) as r:  # noqa: S310 (https only)
-        return r.read()
+    return https_get(url, timeout)
 
 
 def install(dest: Path | None = None) -> str:
@@ -117,6 +116,26 @@ def install(dest: Path | None = None) -> str:
             if p.exists():
                 p.chmod(0o755)
     return str(adb)
+
+
+def install_from_zip(zip_path: Path, dest: Path | None = None) -> tuple[str, str]:
+    """Install a platform-tools zip the user downloaded themselves. Returns (adb path, sha256).
+
+    No automatic checksum is possible offline; the sha256 is shown so the user can compare it with
+    the value on Google's download page.
+    """
+    dest = dest or managed_dir()
+    h = hashlib.sha256(Path(zip_path).read_bytes()).hexdigest()
+    with zipfile.ZipFile(zip_path) as z:
+        if not any(n.startswith("platform-tools/adb") for n in z.namelist()):
+            raise RuntimeError("That zip does not look like Google platform-tools")
+        z.extractall(dest)
+    if host_os() != "windows":
+        for t in ("adb", "fastboot"):
+            p = dest / "platform-tools" / t
+            if p.exists():
+                p.chmod(0o755)
+    return str(dest / "platform-tools" / exe_name()), h
 
 
 def windows_driver_hint() -> str:

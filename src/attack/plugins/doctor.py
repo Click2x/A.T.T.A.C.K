@@ -68,11 +68,23 @@ def render(findings: list[Finding]) -> None:
 
 @app.callback(invoke_without_command=True)
 def doctor(ctx: typer.Context,
-           install: bool = typer.Option(False, "--install", help="Download platform-tools")):
+           install: bool = typer.Option(False, "--install", help="Download platform-tools"),
+           install_from: str = typer.Option(None, "--install-from",
+                                            help="Install platform-tools from a zip you downloaded")):
     """Check adb, cable, drivers, authorisation, multi-device and wireless state."""
-    if install:
+    if install_from:
+        from pathlib import Path
+        path, sha = pt.install_from_zip(Path(install_from))
+        console.print(f"Installed: {path}\nzip sha256: {sha}\nCompare it with the checksum on "
+                      "Google's platform-tools download page.")
+    elif install:
+        from attack.core.net import NetError
         console.print("Downloading Google platform-tools and verifying checksum...")
-        path = pt.install()
+        try:
+            path = pt.install()
+        except (NetError, pt.ChecksumError, RuntimeError) as e:
+            console.print(f"[red]Install failed:[/] {e}")
+            raise typer.Exit(1)
         console.print(f"Installed: {path}")
     adb = AdbClient(adb_path=pt.find_adb() or "adb")
     findings = diagnose(adb)

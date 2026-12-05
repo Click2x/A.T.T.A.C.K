@@ -11,7 +11,7 @@ import json
 import os
 import re
 import time
-import urllib.request
+import urllib.error
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -23,6 +23,7 @@ from attack.adb.client import AdbClient
 from attack.adb.devices import pick_device
 from attack.bootstrap import platform_tools as pt
 from attack.core.log import log
+from attack.core.net import https_get
 from attack.core.paths import safe_name, sub
 from attack.core.safety import console
 
@@ -265,11 +266,10 @@ def watch(serial: str = typer.Option(None, "--serial", "-s"),
 
 
 def vt_lookup(sha256: str, key: str) -> str:
-    req = urllib.request.Request(f"https://www.virustotal.com/api/v3/files/{sha256}",
-                                 headers={"x-apikey": key})
     try:
-        with urllib.request.urlopen(req, timeout=30) as r:  # noqa: S310
-            st = json.load(r)["data"]["attributes"]["last_analysis_stats"]
+        body = https_get(f"https://www.virustotal.com/api/v3/files/{sha256}", 30,
+                         {"x-apikey": key})
+        st = json.loads(body)["data"]["attributes"]["last_analysis_stats"]
         return f"{st.get('malicious', 0)} malicious / {st.get('suspicious', 0)} suspicious"
     except urllib.error.HTTPError as e:
         return "not found" if e.code == 404 else f"error {e.code}"

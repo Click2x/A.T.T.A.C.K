@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import fnmatch
 import json
-import urllib.request
 from pathlib import Path
 
 import typer
@@ -15,6 +14,7 @@ from attack.adb.devices import pick_device
 from attack.bootstrap import platform_tools as pt
 from attack.core import journal
 from attack.core.log import log
+from attack.core.net import https_get
 from attack.core.paths import sub
 from attack.core.safety import Aborted, confirm, console
 
@@ -113,8 +113,7 @@ def _installed(adb: AdbClient) -> set[str]:
 @app.command("import")
 def import_list(src: str = typer.Argument(UAD_URL, help="URL or file of a UAD-ng style list")):
     """Import a community list (UAD-ng JSON). Maps Recommended/Advanced/Expert/Unsafe to tiers."""
-    raw = (urllib.request.urlopen(src, timeout=60).read().decode("utf-8")  # noqa: S310
-           if src.startswith("https://") else Path(src).read_text(encoding="utf-8"))
+    raw = (https_get(src, 60).decode("utf-8") if src.startswith("https://") else Path(src).read_text(encoding="utf-8"))
     lst = normalise_uad(json.loads(raw))
     lists_path().write_text(json.dumps(lst), encoding="utf-8")
     from collections import Counter
