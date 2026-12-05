@@ -119,8 +119,8 @@ if defined S (set "SERIALARG=--serial %S%") else set "SERIALARG="
 goto :menu
 
 :shell
-set "PATH=%VENV%\Scripts;%PATH%"
-echo Type 'attack --help'. Type 'exit' to return.
+set "PATH=%VENV%\Scripts;%USERPROFILE%\.attack-data\platform-tools\platform-tools;%PATH%"
+echo 'attack' and 'adb' now work here. Type 'exit' to return.
 cmd /k
 goto :menu
 

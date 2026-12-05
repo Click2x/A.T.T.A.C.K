@@ -55,3 +55,25 @@ def test_connect_normalise_and_failure(fake):
     assert normalise("10.0.0.5") == "10.0.0.5:5555" and normalise("10.0.0.5:37000") == "10.0.0.5:37000"
     r = CliRunner().invoke(app, ["wifi", "connect", "203.0.113.9"])  # no adb on CI -> fails cleanly
     assert r.exit_code == 1
+
+
+def test_adb_passthrough_without_adb(monkeypatch):
+    from typer.testing import CliRunner
+
+    from attack.cli import app
+    from attack.plugins import adbpass
+    monkeypatch.setattr(adbpass.pt, "find_adb", lambda: None)
+    r = CliRunner().invoke(app, ["adb", "shell", "ls"])
+    assert r.exit_code == 1 and "not installed" in r.output
+
+
+def test_adb_passthrough_forwards_args(monkeypatch):
+    from typer.testing import CliRunner
+
+    from attack.cli import app
+    from attack.plugins import adbpass
+    seen = []
+    monkeypatch.setattr(adbpass.pt, "find_adb", lambda: "/x/adb")
+    monkeypatch.setattr(adbpass.subprocess, "call", lambda a: seen.append(a) or 0)
+    r = CliRunner().invoke(app, ["adb", "shell", "pm", "list", "packages", "-d"])
+    assert r.exit_code == 0 and seen == [["/x/adb", "shell", "pm", "list", "packages", "-d"]]
